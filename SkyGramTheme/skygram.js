@@ -338,16 +338,24 @@
     return h.indexOf('pachadurovtg') >= 0;
   }
 
+  function linkTargetIsCreator(link) {
+    if (!link) return false;
+    var raw = (link.getAttribute && (link.getAttribute('href') || '')) || '';
+    if (creatorHrefMatch(raw) || creatorHrefMatch(link.href)) return true;
+    // В Web K упоминание может быть ссылкой <a class="mention">@username</a> без username в href.
+    if (link.tagName === 'A' && link.classList && link.classList.contains('mention')) {
+      return isCreatorText(link.textContent || '');
+    }
+    return false;
+  }
+
   function decorateInlineLinks() {
-    var links = document.querySelectorAll('a[href*="pachadurovtg" i], a[href*="PACHADUROVTG" i]');
+    var links = document.querySelectorAll('a[href*="pachadurovtg" i], a.mention');
     for (var i = 0; i < links.length; i++) {
       var link = links[i];
       if (!link || !link.parentNode) continue;
-      if (creatorHrefMatch(link.getAttribute('href')) || creatorHrefMatch(link.href)) {
-        link.classList.add('sg-creator-link');
-      } else {
-        continue;
-      }
+      if (!linkTargetIsCreator(link)) continue;
+      link.classList.add('sg-creator-link');
       if (link.dataset && link.dataset.sgCreatorBadge === '1') continue;
       // Не трогаем огромные ссылки-обёртки: галочка нужна только у текстовых упоминаний.
       var text = (link.textContent || '').trim();
@@ -384,40 +392,76 @@
     }
   }
 
-  function decorateProfiles() {
-    var profiles = document.querySelectorAll('.profile-container, .profile-content');
-    for (var i = 0; i < profiles.length; i++) {
-      var container = profiles[i];
-      if (!container) continue;
-      var info = container.querySelector('.profile-avatars-info') || container.querySelector('.profile-content') || container;
-      var isCreator = false;
-      var links = container.querySelectorAll('a[href*="pachadurovtg" i]');
-      if (links.length > 0) {
-        isCreator = true;
+  function collectProfileScopes() {
+    var scopes = [];
+    var WIDE = '.tabs-tab, .sidebar-slider-item, .popup, .popup-container';
+    function add(el) {
+      if (!el || !el.querySelectorAll) return;
+      if (scopes.indexOf(el) < 0) scopes.push(el);
+    }
+    var roots = document.querySelectorAll('.profile-container, .profile-content, .profile-avatars-info');
+    for (var i = 0; i < roots.length; i++) {
+      var root = roots[i];
+      if (!root) continue;
+      var isInfo = root.classList && root.classList.contains('profile-avatars-info');
+      // В Web K .profile-container может быть только шапкой профиля, а юзернейм лежит в теле вкладки/попапа.
+      // Поэтому для профиля берём самый широкий его контейнер, а не отдельные шапку/тело.
+      var wide = root.closest ? root.closest(WIDE) : null;
+      if (wide) {
+        add(wide);
+      } else if (isInfo) {
+        add(root.closest ? (root.closest('.profile-container, .profile-content') || root) : root);
       } else {
-        var texts = container.querySelectorAll('.profile-name, .profile-subtitle, [class*="username"]');
-        for (var t = 0; t < texts.length; t++) {
-          if (isCreatorText(texts[t].textContent)) { isCreator = true; break; }
-        }
+        add(root);
       }
+    }
+    return scopes;
+  }
+
+  function profileScopeHasCreator(scope) {
+    var links = scope.querySelectorAll('a[href*="pachadurovtg" i], a.mention');
+    for (var l = 0; l < links.length; l++) {
+      if (linkTargetIsCreator(links[l])) return true;
+    }
+    var texts = scope.querySelectorAll('.profile-name, .profile-subtitle, [class*="username"], .row-title, .row-subtitle, .username');
+    for (var t = 0; t < texts.length; t++) {
+      if (isCreatorText(texts[t].textContent)) return true;
+    }
+    return false;
+  }
+
+  function decorateProfiles() {
+    var scopes = collectProfileScopes();
+    for (var i = 0; i < scopes.length; i++) {
+      var scope = scopes[i];
+      if (!scope) continue;
+      var infos = scope.querySelectorAll('.profile-avatars-info');
+      var info = infos.length ? infos[0] : (scope.classList && scope.classList.contains('profile-content') ? scope : scope);
+      var nameEl = (infos.length ? infos[0].querySelector('.profile-name') : null) || scope.querySelector('.profile-name');
+      if (!nameEl && !(scope.classList && (scope.classList.contains('profile-container') || scope.classList.contains('profile-content')))) continue;
+      var isCreator = profileScopeHasCreator(scope);
+      var containers = scope.querySelectorAll('.profile-container, .profile-content');
       if (!isCreator) {
-        container.classList.remove('sg-creator-profile');
-        var stale = container.querySelectorAll('.sg-creator-pill');
+        if (scope.classList) scope.classList.remove('sg-creator-profile');
+        for (var c = 0; c < containers.length; c++) containers[c].classList.remove('sg-creator-profile');
+        var stale = scope.querySelectorAll('.sg-creator-pill');
         for (var s = 0; s < stale.length; s++) stale[s].remove();
         continue;
       }
-      container.classList.add('sg-creator-profile');
-      var nameEl = info.querySelector('.profile-name') || container.querySelector('.profile-name');
+      if (scope.classList) scope.classList.add('sg-creator-profile');
+      for (var c2 = 0; c2 < containers.length; c2++) containers[c2].classList.add('sg-creator-profile');
       if (nameEl) {
         if (!nameEl.querySelector('.sg-creator-verified')) {
           nameEl.appendChild(makeVerified(false));
         }
-        var infoHost = nameEl.parentNode || info;
+        var infoHost = nameEl.parentNode || info || scope;
         var next = nameEl.nextElementSibling;
         var hasPill = next && next.classList && next.classList.contains('sg-creator-pill');
         if (!hasPill) {
-          var existing = infoHost.querySelector('.sg-creator-pill');
-          if (existing) existing.remove();
+          var allPills = scope.querySelectorAll('.sg-creator-pill');
+          for (var p = 0; p < allPills.length; p++) {
+            if (allPills[p].parentNode) allPills[p].parentNode.removeChild(allPills[p]);
+          }
           try { nameEl.insertAdjacentElement('afterend', makePill()); } catch (e) {}
         }
       }
@@ -545,7 +589,18 @@
     return null;
   }
 
-  function openSearch() {
+  function visibleBackButton() {
+    var backs = document.querySelectorAll('.sidebar-close-button, .sidebar-slider-item.active .sidebar-close-button, .sidebar-header .sidebar-close-button');
+    for (var i = 0; i < backs.length; i++) {
+      var b = backs[i];
+      if (!isVisible(b)) continue;
+      if (b.classList.contains('btn-menu-toggle')) continue;
+      return b;
+    }
+    return null;
+  }
+
+  function openSearch(retried) {
     var icons = document.querySelectorAll('.sidebar-header .tgico-search, .sidebar-header [class*="search"], #column-left .sidebar-header .tgico-search');
     for (var i = 0; i < icons.length; i++) {
       var icon = icons[i];
@@ -562,6 +617,15 @@
         clickElement(input);
         return true;
       } catch (e) {}
+    }
+    // Открыта вторичная вкладка (настройки/звонки/контакты) — возвращаемся к чатам и пробуем ещё раз.
+    if (!retried) {
+      var back = visibleBackButton();
+      if (back) {
+        clickElement(back);
+        setTimeout(function () { try { openSearch(true); } catch (e) {} }, 450);
+        return true;
+      }
     }
     return false;
   }
@@ -583,28 +647,29 @@
     if (!isChatOpen() && hasVisibleChatList()) return true;
     var hash = String(location.hash || '');
     if (!hash) {
-      // Открыта боковая вкладка «Настройки»/«Звонки»/«Контакты» — пробуем кнопку «назад» в её шапке.
-      var backs = document.querySelectorAll('.sidebar-header .btn-icon, .tabs-container .btn-back, .tabs-container .sidebar-header .btn-icon');
-      for (var i = 0; i < backs.length; i++) {
-        var b = backs[i];
-        if (!isVisible(b)) continue;
-        if (b.classList.contains('btn-menu-toggle')) continue;
-        var cls = String(b.className || '');
-        if (/back|close|left/i.test(cls) || b.querySelector('.tgico-left, .tgico-back, .tgico-close')) {
-          clickElement(b);
-          return true;
-        }
+      // Открыта вторичная вкладка «Настройки»/«Звонки»/«Контакты» — у неё в шапке есть кнопка «назад».
+      var back = visibleBackButton();
+      if (back) {
+        clickElement(back);
+        return true;
       }
     }
-    // Надёжный возврат к списку чатов: корень Web K без хеша.
-    try { location.href = location.origin + location.pathname; } catch (e) {}
+    // Надёжный возврат к списку чатов: корень Web K без хеша, а если адрес уже корневой — перезагрузка.
+    try {
+      var rootURL = location.origin + location.pathname;
+      if (location.href === rootURL) {
+        location.reload();
+      } else {
+        location.href = rootURL;
+      }
+    } catch (e) {}
     return true;
   }
 
-  function openWebKSection(section) {
+  function openWebKSection(section, retried) {
     var patterns = {
-      calls: /(calls|звонк|звонк|дзвінк|қоңырау|appels?|chiamate|llamadas)/i,
-      contacts: /(contacts|контакт|контакт|контакт|байланыс|contactos|contatti)/i,
+      calls: /(calls|звонк|дзвінк|қоңырау|appels?|chiamate|llamadas)/i,
+      contacts: /(contacts|контакт|байланыс|contactos|contatti)/i,
       settings: /(settings|настройк|налаштув|параметр|impostazioni|configuraci|einstellungen)/i
     };
     var pattern = patterns[section];
@@ -616,7 +681,19 @@
       return true;
     }
     var toggle = visibleMenuToggle();
-    if (!toggle) return false;
+    if (!toggle) {
+      // Открыта вторичная вкладка (например, «Звонки») — сначала возвращаемся к списку чатов,
+      // где в шапке есть кнопка меню, и пробуем ещё раз.
+      if (!retried) {
+        var back = visibleBackButton();
+        if (back) {
+          clickElement(back);
+          setTimeout(function () { try { openWebKSection(section, true); } catch (e) {} }, 500);
+          return true;
+        }
+      }
+      return false;
+    }
     clickElement(toggle);
     var attempts = 0;
     var timer = setInterval(function () {
