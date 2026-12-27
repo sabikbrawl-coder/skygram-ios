@@ -1,0 +1,116 @@
+name: Build unsigned IPA (SkyGram Native)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "SkyGramNative/**"
+      - ".github/workflows/build-skygram-native-ipa.yml"
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          if [ -d /Applications/Xcode_16.4.app/Contents/Developer ]; then
+            sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
+          fi
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          set -euo pipefail
+          cd SkyGramNative
+          xcodegen generate
+          ls -la
+
+      - name: Resolve Swift packages (TDLibKit + TDLibFramework binary)
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -resolvePackageDependencies \
+            -project SkyGramNative/SkyGramNative.xcodeproj \
+            -scheme SkyGram \
+            -clonedSourcePackagesDirPath "$PWD/build-native/SourcePackages"
+
+      - name: Show resolved packages
+        run: |
+          set -euo pipefail
+          cat SkyGramNative/SkyGramNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved || true
+          du -sh build-native/SourcePackages 2>/dev/null || true
+
+      - name: Build (no signing)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project SkyGramNative/SkyGramNative.xcodeproj \
+            -scheme SkyGram \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-native \
+            -clonedSourcePackagesDirPath "$PWD/build-native/SourcePackages" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build 2>&1 | tee xcodebuild-native.log
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: skygram-native-xcodebuild-log
+          path: xcodebuild-native.log
+          if-no-files-found: ignore
+
+      - name: Check bundle contents
+        run: |
+          set -euo pipefail
+          APP="build-native/Build/Products/Release-iphoneos/SkyGram.app"
+          test -d "$APP"
+          test -f "$APP/red-weather.wav"
+          test -f "$APP/Assets.car"
+          test -f "$APP/Info.plist"
+          echo "--- Info.plist ---"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :UILaunchScreen" "$APP/Info.plist" || true
+          echo "--- Icon keys ---"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons" "$APP/Info.plist" || true
+          echo "--- Binary ---"
+          lipo -info "$APP/SkyGram"
+          ls -la "$APP"
+          echo "--- Linked dynamic libraries ---"
+          otool -L "$APP/SkyGram"
+          echo "--- Embedded frameworks (if any) ---"
+          ls -la "$APP/Frameworks" 2>/dev/null || true
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="build-native/Build/Products/Release-iphoneos/SkyGram.app"
+          rm -rf Payload SkyGramNative-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry SkyGramNative-unsigned.ipa Payload
+          rm -rf Payload
+          ls -lh SkyGramNative-unsigned.ipa
+          unzip -l SkyGramNative-unsigned.ipa | head -40
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyGramNative-unsigned-ipa
+          path: SkyGramNative-unsigned.ipa
+          if-no-files-found: error
