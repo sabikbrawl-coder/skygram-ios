@@ -1,0 +1,48 @@
+name: SkyGram
+options:
+  bundleIdPrefix: com.sabikbrawl
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+targets:
+  SkyGram:
+    type: application
+    platform: iOS
+    sources:
+      - path: SkyGramApp
+      - path: SkyGramTheme
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sabikbrawl.skygram
+        PRODUCT_NAME: SkyGram
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "СкайГрам"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown"
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: "Камера нужна Telegram для сканирования QR-кода при входе, съёмки фото и видео."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Микрофон нужен Telegram для записи голосовых сообщений и звонков."
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Доступ к фото нужен, чтобы отправлять изображения и видео в Telegram."
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Доступ нужен для сохранения полученных фото и видео в галерею."
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: "2"
+        CODE_SIGN_STYLE: Automatic
+schemes:
+  SkyGram:
+    build:
+      targets:
+        SkyGram: all
+    run:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
