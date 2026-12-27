@@ -1,0 +1,71 @@
+name: Build unsigned IPA (SkyGram)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "SkyGramApp/**"
+      - "SkyGramTheme/**"
+      - "project-skygram.yml"
+      - "build-skygram-ipa.sh"
+      - ".github/workflows/build-skygram-ipa.yml"
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build (no signing)
+        run: |
+          set -o pipefail
+          xcodegen generate --spec project-skygram.yml
+          xcodebuild \
+            -project SkyGram.xcodeproj \
+            -scheme SkyGram \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Check bundle contents
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/SkyGram.app"
+          test -d "$APP"
+          test -f "$APP/SkyGramTheme/skygram.js"
+          test -f "$APP/red-weather.wav"
+          test -f "$APP/Assets.car"
+          echo "--- Info.plist ---"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
+          echo "--- Icon keys ---"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons" "$APP/Info.plist" || true
+          echo "--- Binary ---"
+          lipo -info "$APP/SkyGram"
+          ls -la "$APP"
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/SkyGram.app"
+          rm -rf Payload SkyGram-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry SkyGram-unsigned.ipa Payload
+          rm -rf Payload
+          ls -lh SkyGram-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyGram-unsigned-ipa
+          path: SkyGram-unsigned.ipa
+          if-no-files-found: error
