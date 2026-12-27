@@ -126,6 +126,7 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
         hasStarted = true
         model.isLoading = true
         model.errorMessage = nil
+        model.isAuthPage = true
         webView.load(URLRequest(url: WebCoordinator.homeURL))
     }
 

@@ -178,7 +178,9 @@ final class WebViewModel: ObservableObject {
         isLoading = true
         progress = 0
         isChatOpen = false
-        isAuthPage = false
+        // До первого отчёта из skygram.js считаем, что открыт экран входа: так панель вкладок
+        // не мелькнёт поверх QR-кода/входа по номеру.
+        isAuthPage = true
         let request = URLRequest(url: homeURL, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 45)
         webView.load(request)
     }
