@@ -453,7 +453,6 @@ enum SkyFormat {
         let formatter = ByteCountFormatter()
         formatter.allowedUnits = [.useKB, .useMB, .useGB]
         formatter.countStyle = .file
-        formatter.locale = Locale(identifier: "ru_RU")
         return formatter.string(fromByteCount: bytes)
     }
 }

@@ -661,7 +661,6 @@ final class TelegramService: ObservableObject {
                     }
                 }
                 DispatchQueue.main.async {
-                    guard let self else { return }
                     self.chatsLoaded = true
                     self.rebuildChats()
                 }
