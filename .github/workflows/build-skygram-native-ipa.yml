@@ -9,16 +9,20 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
       - name: Select Xcode
         run: |
-          if [ -d /Applications/Xcode_16.4.app/Contents/Developer ]; then
-            sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
-          fi
+          for p in /Applications/Xcode_26.6.app /Applications/Xcode_26.5.app /Applications/Xcode_26.4.1.app /Applications/Xcode_26.4.app /Applications/Xcode_26.3.app /Applications/Xcode_26.2.app /Applications/Xcode_26.1.app /Applications/Xcode_26.0.app; do
+            if [ -d "$p/Contents/Developer" ]; then
+              sudo xcode-select -s "$p/Contents/Developer"
+              echo "Selected $p"
+              break
+            fi
+          done
           xcodebuild -version
           swift --version
 
