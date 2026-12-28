@@ -366,8 +366,8 @@ struct ChatView: View {
     private func needsDayHeader(index: Int, items: [ChatTimelineItem]) -> Bool {
         guard index > 0 else { return true }
         let calendar = Calendar.current
-        let current = Date(timeIntervalSince1970: TimeInterval(items[index].timestamp))
-        let previous = Date(timeIntervalSince1970: TimeInterval(items[index - 1].timestamp))
+        let current = Foundation.Date(timeIntervalSince1970: TimeInterval(items[index].timestamp))
+        let previous = Foundation.Date(timeIntervalSince1970: TimeInterval(items[index - 1].timestamp))
         return !calendar.isDate(current, inSameDayAs: previous)
     }
 

@@ -1082,7 +1082,7 @@ final class TelegramService: ObservableObject {
                 chatId: message.chatId,
                 chatTitle: title,
                 date: message.date,
-                deletedAt: Date(),
+                deletedAt: Foundation.Date(),
                 isOutgoing: message.isOutgoing,
                 text: content.text,
                 kind: content.kind
@@ -1100,7 +1100,12 @@ final class TelegramService: ObservableObject {
 
     /// Удалённые сообщения для архива: новые сверху. Если chatId == nil — по всем чатам.
     func deletedArchive(chatId: Int64?) -> [SkyDeletedMessage] {
-        let filtered = chatId.map { id in deletedMessages.filter { $0.chatId == id } } ?? deletedMessages
+        let filtered: [SkyDeletedMessage]
+        if let chatId {
+            filtered = deletedMessages.filter { $0.chatId == chatId }
+        } else {
+            filtered = deletedMessages
+        }
         return filtered.sorted { first, second in
             if first.deletedAt != second.deletedAt { return first.deletedAt > second.deletedAt }
             return first.messageId > second.messageId

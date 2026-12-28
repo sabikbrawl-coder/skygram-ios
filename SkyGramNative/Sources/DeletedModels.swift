@@ -10,7 +10,7 @@ struct SkyDeletedMessage: Codable, Equatable, Identifiable {
     let chatId: Int64
     let chatTitle: String
     let date: Int
-    let deletedAt: Date
+    let deletedAt: Foundation.Date
     let isOutgoing: Bool
     let text: String
     let kind: String
