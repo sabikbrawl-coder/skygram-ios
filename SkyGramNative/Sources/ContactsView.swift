@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Контакты: создатель SkyGram + личные чаты из Telegram (TDLib)
+// MARK: - Контакты в стиле Telegram: создатель SkyGram + личные чаты из TDLib
 
 struct ContactsView: View {
     @EnvironmentObject private var service: TelegramService
@@ -8,6 +8,8 @@ struct ContactsView: View {
 
     let onOpen: (Int64) -> Void
     let onOpenCreator: () -> Void
+
+    private var palette: SkyPalette { settings.palette }
 
     private var personalChats: [SkyChat] {
         service.chats.filter { chat in
@@ -17,145 +19,154 @@ struct ContactsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                topBar
-                creatorCard
-                listHeader
+        ZStack {
+            palette.listBackground.ignoresSafeArea()
 
-                if personalChats.isEmpty {
-                    emptyCard
-                } else {
-                    LazyVStack(spacing: 10) {
-                        ForEach(personalChats) { chat in
-                            PersonRow(chat: chat) {
-                                onOpen(chat.id)
+            ScrollView {
+                VStack(spacing: 0) {
+                    topBar
+                    creatorRow
+                    separator(inset: 82)
+
+                    HStack {
+                        Text("Личные чаты")
+                            .font(.system(size: 13, weight: .regular))
+                            .foregroundColor(palette.secondaryText)
+                            .textCase(.uppercase)
+                        Spacer()
+                        if !personalChats.isEmpty {
+                            Text("\(personalChats.count)")
+                                .font(.system(size: 13, weight: .regular))
+                                .foregroundColor(palette.secondaryText)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 16)
+                    .padding(.bottom, 6)
+
+                    if personalChats.isEmpty {
+                        emptyState
+                    } else {
+                        LazyVStack(spacing: 0) {
+                            ForEach(personalChats) { chat in
+                                PersonRow(chat: chat) {
+                                    onOpen(chat.id)
+                                }
+                                separator(inset: 78)
                             }
                         }
                     }
                 }
+                .padding(.bottom, 112)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 6)
-            .padding(.bottom, 122)
-        }
-        .refreshable {
-            service.refreshChats()
-        }
-    }
-
-    private var topBar: some View {
-        HStack(spacing: 11) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Контакты")
-                    .font(.system(size: 26, weight: .heavy, design: .rounded))
-                    .foregroundColor(.white)
-                Text("люди, с которыми вы общаетесь")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundColor(.white.opacity(0.65))
-            }
-            Spacer(minLength: 0)
-            RoundIconButton(icon: "arrow.clockwise", label: "Обновить", size: 38) {
+            .refreshable {
                 service.refreshChats()
             }
         }
     }
 
-    private var creatorCard: some View {
+    private var topBar: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Контакты")
+                    .font(.system(size: 32, weight: .bold))
+                    .foregroundColor(palette.text)
+                Text("люди, с которыми вы общаетесь")
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundColor(palette.secondaryText)
+            }
+            Spacer(minLength: 0)
+            SkyIconButton(icon: "arrow.clockwise", label: "Обновить", size: 40) {
+                service.refreshChats()
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
+    }
+
+    private func separator(inset: CGFloat) -> some View {
+        Rectangle()
+            .fill(palette.separator)
+            .frame(height: 0.5)
+            .padding(.leading, inset)
+    }
+
+    private var creatorRow: some View {
         Button(action: onOpenCreator) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    ZStack(alignment: .bottomTrailing) {
-                        AvatarView(fileId: service.creatorAvatarFileId, title: "Пача", size: 56)
-                        VerifiedBadge(size: 19)
-                            .offset(x: 4, y: 4)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 5) {
-                            Text("Пача")
-                                .font(.system(size: 17, weight: .heavy, design: .rounded))
-                                .foregroundColor(.white)
-                            VerifiedBadge(size: 15)
-                        }
-                        Text("@pachadurovtg")
-                            .font(.system(size: 13.5, weight: .bold, design: .rounded))
-                            .foregroundColor(Color(hex: "#BFD2FF"))
+            HStack(spacing: 12) {
+                ZStack(alignment: .bottomTrailing) {
+                    AvatarView(fileId: service.creatorAvatarFileId, title: "Пача", size: 54)
+                    VerifiedBadge(size: 17)
+                        .offset(x: 3, y: 3)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        Text("Пача")
+                            .font(.system(size: 16.5, weight: .semibold))
+                            .foregroundColor(palette.text)
+                        VerifiedBadge(size: 14)
                         CreatorPill()
                     }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .heavy))
-                        .foregroundColor(.white.opacity(0.55))
+                    Text("@pachadurovtg · автор и создатель SkyGram")
+                        .font(.system(size: 14, weight: .regular))
+                        .foregroundColor(palette.secondaryText)
+                        .lineLimit(1)
                 }
-
-                Text("Автор и создатель SkyGram. Нажмите, чтобы открыть чат и профиль.")
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundColor(.white.opacity(0.68))
-                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(palette.secondaryText.opacity(0.7))
             }
-            .padding(14)
-            .glassCard(radius: 24, strong: true)
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+            .background(palette.listBackground)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Создатель SkyGram — @pachadurovtg")
     }
 
-    private var listHeader: some View {
-        HStack {
-            Text("Личные чаты")
-                .font(.system(size: 18, weight: .heavy, design: .rounded))
-                .foregroundColor(.white)
-            Spacer()
-            if !personalChats.isEmpty {
-                Text("\(personalChats.count)")
-                    .font(.system(size: 12, weight: .heavy, design: .rounded))
-                    .foregroundColor(.white.opacity(0.8))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(Color.white.opacity(0.12)))
-            }
-        }
-        .padding(.horizontal, 2)
-    }
-
-    private var emptyCard: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "person.2.fill")
-                .font(.system(size: 30, weight: .bold))
-                .foregroundColor(.white.opacity(0.6))
+    private var emptyState: some View {
+        VStack(spacing: 9) {
+            Image(systemName: "person.2")
+                .font(.system(size: 38, weight: .regular))
+                .foregroundColor(palette.secondaryText)
             Text("Пока нет личных чатов")
-                .font(.system(size: 18, weight: .heavy, design: .rounded))
-                .foregroundColor(.white)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundColor(palette.text)
             Text("Здесь появляются люди, с которыми у вас есть личная переписка в Telegram. Начните чат через поиск по @username — например, с @pachadurovtg.")
-                .font(.system(size: 13.5, weight: .medium))
-                .foregroundColor(.white.opacity(0.7))
+                .font(.system(size: 14, weight: .regular))
+                .foregroundColor(palette.secondaryText)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Button(action: onOpenCreator) {
                 Text("Открыть чат с создателем")
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundColor(Color(hex: "#10183A"))
-                    .padding(.horizontal, 16)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 18)
                     .frame(height: 40)
-                    .background(Capsule().fill(settings.accent.color))
+                    .background(Capsule().fill(palette.accent))
             }
             .buttonStyle(.plain)
-            .padding(.top, 2)
+            .padding(.top, 6)
         }
-        .padding(20)
         .frame(maxWidth: .infinity)
-        .glassCard(radius: 24)
+        .padding(.horizontal, 28)
+        .padding(.top, 50)
     }
 }
 
-// MARK: - Строка человека
+// MARK: - Строка человека в стиле Telegram
 
 struct PersonRow: View {
     @EnvironmentObject private var service: TelegramService
+    @EnvironmentObject private var settings: SkySettings
 
     let chat: SkyChat
     let action: () -> Void
+
+    private var palette: SkyPalette { settings.palette }
 
     private var user: SkyUser? {
         if let userId = chat.kind.userId {
@@ -181,29 +192,30 @@ struct PersonRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 AvatarView(fileId: chat.photoFileId, title: title, size: 50)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
                         Text(title)
-                            .font(.system(size: 16, weight: .heavy, design: .rounded))
-                            .foregroundColor(.white)
+                            .font(.system(size: 16.5, weight: .semibold))
+                            .foregroundColor(palette.text)
                             .lineLimit(1)
                         if service.isCreator(chat: chat) {
                             VerifiedBadge(size: 14)
                         }
                     }
                     Text(subtitle)
-                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
-                        .foregroundColor(service.isCreator(chat: chat) ? .white.opacity(0.8) : .white.opacity(0.62))
+                        .font(.system(size: 14, weight: .regular))
+                        .foregroundColor(service.isCreator(chat: chat) ? palette.accent : palette.secondaryText)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .heavy))
-                    .foregroundColor(.white.opacity(0.5))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(palette.secondaryText.opacity(0.7))
             }
-            .padding(12)
-            .glassCard(radius: 22)
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(palette.listBackground)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

@@ -10,8 +10,8 @@ struct SkyGramNativeApp: App {
             RootView()
                 .environmentObject(settings)
                 .environmentObject(service)
-                .preferredColorScheme(.dark)
-                .tint(settings.accent.color)
+                .preferredColorScheme(settings.theme == .day ? .light : .dark)
+                .tint(settings.palette.accent)
         }
     }
 }
@@ -51,25 +51,27 @@ struct RootView: View {
 }
 
 struct LaunchLoadingView: View {
+    @EnvironmentObject private var settings: SkySettings
     var text: String = "Подключаем TDLib…"
 
     var body: some View {
+        let palette = settings.palette
         ZStack {
             SkyBackground()
-            VStack(spacing: 18) {
+            VStack(spacing: 16) {
                 BrandMark(size: 96)
                 Text("СкайГрам")
-                    .font(.system(size: 34, weight: .heavy, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(.system(size: 32, weight: .bold))
+                    .foregroundColor(palette.text)
                 Text("нативный клиент Telegram")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundColor(.white.opacity(0.72))
+                    .font(.system(size: 14, weight: .regular))
+                    .foregroundColor(palette.secondaryText)
                 HStack(spacing: 9) {
                     ProgressView()
-                        .tint(.white)
+                        .tint(palette.secondaryText)
                     Text(text)
-                        .font(.system(size: 13.5, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white.opacity(0.78))
+                        .font(.system(size: 14, weight: .regular))
+                        .foregroundColor(palette.secondaryText)
                 }
                 .padding(.top, 10)
             }
@@ -93,7 +95,7 @@ struct MainTabsView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ZStack(alignment: .bottom) {
-                SkyBackground()
+                settings.palette.listBackground.ignoresSafeArea()
                 tabContent
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 if path.isEmpty {

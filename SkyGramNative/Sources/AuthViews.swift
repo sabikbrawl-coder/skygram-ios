@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Нативный экран входа: API-ключи, телефон, код, облачный пароль, регистрация, email и подтверждение на другом устройстве.
+/// Нативный экран входа в стиле Telegram: телефон, код, облачный пароль, регистрация, email и подтверждение на другом устройстве.
 struct AuthFlowView: View {
     @EnvironmentObject private var service: TelegramService
     @EnvironmentObject private var settings: SkySettings
@@ -17,6 +17,8 @@ struct AuthFlowView: View {
     @State private var emailCodeField = ""
     @State private var localError: String?
     @FocusState private var focusedField: Field?
+
+    private var palette: SkyPalette { settings.palette }
 
     enum Field: Hashable {
         case apiId
@@ -43,7 +45,7 @@ struct AuthFlowView: View {
                     footer
                 }
                 .padding(.horizontal, 22)
-                .padding(.top, 14)
+                .padding(.top, 18)
                 .padding(.bottom, 28)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
@@ -55,22 +57,22 @@ struct AuthFlowView: View {
     // MARK: - Шапка и подвал
 
     private var header: some View {
-        VStack(spacing: 10) {
-            BrandMark(size: 84)
+        VStack(spacing: 8) {
+            BrandMark(size: 76)
             Text("СкайГрам")
-                .font(.system(size: 34, weight: .heavy, design: .rounded))
-                .foregroundColor(.white)
+                .font(.system(size: 30, weight: .bold))
+                .foregroundColor(palette.text)
             Text("нативный клиент Telegram")
-                .font(.system(size: 14, weight: .bold, design: .rounded))
-                .foregroundColor(.white.opacity(0.72))
+                .font(.system(size: 14, weight: .regular))
+                .foregroundColor(palette.secondaryText)
         }
-        .padding(.top, 6)
+        .padding(.top, 4)
     }
 
     private var footer: some View {
         Text("SkyGram Native • TDLib 1.8.71 • MTProto без WebView")
-            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-            .foregroundColor(.white.opacity(0.5))
+            .font(.system(size: 12, weight: .regular))
+            .foregroundColor(palette.secondaryText)
             .multilineTextAlignment(.center)
     }
 
@@ -102,7 +104,7 @@ struct AuthFlowView: View {
         }
     }
 
-    // MARK: - Карточки этапов
+    // MARK: - Карточки этапов (в стиле карточки входа Telegram)
 
     private var credentialsCard: some View {
         card(
@@ -119,43 +121,45 @@ struct AuthFlowView: View {
                 service.useBuiltInCredentials()
             } label: {
                 Text("Попробовать встроенные ключи")
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundColor(settings.accent.color)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(palette.accent)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
             }
             .buttonStyle(.plain)
             .disabled(service.isBusy)
             Link(destination: URL(string: "https://my.telegram.org/apps")!) {
                 HStack(spacing: 7) {
                     Image(systemName: "safari.fill")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 13, weight: .semibold))
                     Text("Открыть my.telegram.org")
-                        .font(.system(size: 13.5, weight: .heavy, design: .rounded))
+                        .font(.system(size: 14, weight: .semibold))
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.up.right")
-                        .font(.system(size: 12, weight: .heavy))
+                        .font(.system(size: 12, weight: .semibold))
                 }
-                .foregroundColor(Color(hex: "#CFE0FF"))
+                .foregroundColor(palette.accent)
                 .padding(.horizontal, 13)
-                .frame(height: 42)
+                .frame(height: 40)
                 .frame(maxWidth: .infinity)
-                .background(Capsule().fill(Color.white.opacity(0.10)))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(palette.fieldBackground))
             }
         }
     }
 
     private var phoneCard: some View {
         card(
-            title: "Вход в Telegram",
-            subtitle: "Введите номер телефона в международном формате. Код подтверждения придёт в Telegram или по SMS."
+            title: "Ваш номер телефона",
+            subtitle: "Введите номер в международном формате. Код подтверждения придёт в Telegram или по SMS."
         ) {
             glassField("+7 999 123-45-67", text: $phoneField, field: .phone, keyboard: .phonePad)
-            primaryButton("Получить код", icon: "paperplane.fill") {
+            primaryButton("Далее", icon: "paperplane.fill") {
                 submitPhone()
             }
             Text("SkyGram — неофициальный клиент и не связан с Telegram. Сообщения передаются напрямую через MTProto (TDLib).")
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundColor(.white.opacity(0.55))
+                .font(.system(size: 12, weight: .regular))
+                .foregroundColor(palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -170,16 +174,18 @@ struct AuthFlowView: View {
             }
             if info.timeout > 0 {
                 Text("Если код не пришёл, запросите его повторно примерно через \(info.timeout) с.")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(.white.opacity(0.6))
+                    .font(.system(size: 12.5, weight: .regular))
+                    .foregroundColor(palette.secondaryText)
             }
             Button {
                 localError = nil
                 service.resendCode()
             } label: {
                 Text("Отправить код ещё раз")
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundColor(settings.accent.color)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(palette.accent)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
             }
             .buttonStyle(.plain)
             .disabled(service.isBusy)
@@ -225,8 +231,8 @@ struct AuthFlowView: View {
             }
             if !terms.isEmpty {
                 Text("Создавая аккаунт, вы принимаете условия использования Telegram.")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundColor(.white.opacity(0.55))
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundColor(palette.secondaryText)
             }
         }
     }
@@ -281,8 +287,8 @@ struct AuthFlowView: View {
             }
             if !link.isEmpty {
                 Text(link)
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.55))
+                    .font(.system(size: 11.5, weight: .regular, design: .monospaced))
+                    .foregroundColor(palette.secondaryText)
                     .lineLimit(4)
                     .textSelection(.enabled)
             }
@@ -296,10 +302,10 @@ struct AuthFlowView: View {
         ) {
             HStack(spacing: 9) {
                 ProgressView()
-                    .tint(.white)
+                    .tint(palette.secondaryText)
                 Text("Ожидаем подтверждение…")
-                    .font(.system(size: 13.5, weight: .semibold, design: .rounded))
-                    .foregroundColor(.white.opacity(0.78))
+                    .font(.system(size: 14, weight: .regular))
+                    .foregroundColor(palette.secondaryText)
             }
         }
     }
@@ -356,19 +362,23 @@ struct AuthFlowView: View {
     private func card<Content: View>(title: String, subtitle: String?, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 13) {
             Text(title)
-                .font(.system(size: 21, weight: .heavy, design: .rounded))
-                .foregroundColor(.white)
+                .font(.system(size: 21, weight: .semibold))
+                .foregroundColor(palette.text)
+                .frame(maxWidth: .infinity, alignment: .center)
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundColor(.white.opacity(0.72))
+                    .font(.system(size: 14, weight: .regular))
+                    .foregroundColor(palette.secondaryText)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, alignment: .center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             content()
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(radius: 26, strong: true)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(palette.cellBackground))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(palette.separator, lineWidth: 0.5))
     }
 
     private func glassField(
@@ -387,17 +397,17 @@ struct AuthFlowView: View {
             }
         }
         .textFieldStyle(.plain)
-        .font(.system(size: 16, weight: .semibold, design: .rounded))
-        .foregroundColor(.white)
-        .tint(settings.accent.color)
+        .font(.system(size: 16, weight: .regular))
+        .foregroundColor(palette.text)
+        .tint(palette.accent)
         .keyboardType(keyboard)
         .textInputAutocapitalization(capitalization)
         .autocorrectionDisabled(true)
         .focused($focusedField, equals: field)
         .padding(.horizontal, 14)
         .frame(height: 50)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.black.opacity(0.24)))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(palette.fieldBackground))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.separator, lineWidth: 0.5))
     }
 
     private func primaryButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
@@ -405,28 +415,18 @@ struct AuthFlowView: View {
             HStack(spacing: 8) {
                 if service.isBusy {
                     ProgressView()
-                        .tint(Color(hex: "#10183A"))
+                        .tint(.white)
                 } else {
                     Image(systemName: icon)
-                        .font(.system(size: 15, weight: .heavy))
+                        .font(.system(size: 15, weight: .semibold))
                 }
                 Text(title)
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .font(.system(size: 16, weight: .semibold))
             }
-            .foregroundColor(Color(hex: "#10183A"))
+            .foregroundColor(.white)
             .frame(maxWidth: .infinity)
-            .frame(height: 52)
-            .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [Color(hex: "#D6D1FF"), Color(hex: "#A9C6FF")],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-            )
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.4), lineWidth: 1))
+            .frame(height: 50)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.accent))
             .opacity(service.isBusy ? 0.6 : 1)
         }
         .buttonStyle(.plain)
@@ -436,17 +436,17 @@ struct AuthFlowView: View {
     private func errorBanner(_ message: String) -> some View {
         HStack(alignment: .top, spacing: 9) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 14, weight: .bold))
-                .foregroundColor(Color(hex: "#FFD166"))
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(palette.danger)
             Text(message)
-                .font(.system(size: 13.5, weight: .semibold))
-                .foregroundColor(.white)
+                .font(.system(size: 13.5, weight: .regular))
+                .foregroundColor(palette.text)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .padding(13)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: "#7A2A3A").opacity(0.55)))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color(hex: "#FF8C9E").opacity(0.45), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.danger.opacity(0.14)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(palette.danger.opacity(0.35), lineWidth: 0.5))
     }
 }

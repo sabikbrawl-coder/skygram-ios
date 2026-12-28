@@ -26,6 +26,8 @@ final class TelegramService: ObservableObject {
     @Published var historyLoaded: Set<Int64> = []
     @Published var historyErrors: [Int64: String] = [:]
     @Published var hasMoreHistory: [Int64: Bool] = [:]
+    /// Архив удалённых сообщений: снимки сообщений, которые были загружены в SkyGram, а затем удалены.
+    @Published private(set) var deletedMessages: [SkyDeletedMessage] = []
 
     @Published var creatorUserId: Int64?
     @Published var creatorChatId: Int64?
@@ -56,6 +58,10 @@ final class TelegramService: ObservableObject {
     private let apiIdKey = "skygram.apiId"
     private let apiHashKey = "skygram.apiHash"
     private let databaseKeyKey = "skygram.databaseKey"
+
+    init() {
+        deletedMessages = SkyDeletedStore.shared.items
+    }
 
     // MARK: - Жизненный цикл клиента TDLib
 
@@ -395,6 +401,8 @@ final class TelegramService: ObservableObject {
         chatError = nil
         connection = .waiting
         isBusy = false
+        SkyDeletedStore.shared.removeAll(chatId: nil)
+        deletedMessages = []
     }
 
     private func normalizePhone(_ raw: String) -> String {
@@ -476,8 +484,12 @@ final class TelegramService: ObservableObject {
             rebuildChats()
 
         case .updateDeleteMessages(let value):
-            guard value.isPermanent, var list = messages[value.chatId], !value.messageIds.isEmpty else { break }
+            guard var list = messages[value.chatId], !value.messageIds.isEmpty else { break }
             let removed = Set(value.messageIds)
+            if !value.fromCache {
+                let doomed = list.filter { removed.contains($0.id) }
+                archiveDeleted(doomed)
+            }
             list.removeAll { removed.contains($0.id) }
             messages[value.chatId] = list
 
@@ -640,6 +652,7 @@ final class TelegramService: ObservableObject {
 
     private func onReady() {
         guard let client else { return }
+        deletedMessages = SkyDeletedStore.shared.items
         try? client.getMe { [weak self] result in
             if case .success(let user) = result {
                 DispatchQueue.main.async {
@@ -1054,6 +1067,91 @@ final class TelegramService: ObservableObject {
     private func markRead(chatId: Int64, ids: [Int64]) {
         guard let client, !ids.isEmpty else { return }
         try? client.viewMessages(chatId: chatId, forceRead: true, messageIds: ids, source: nil) { _ in }
+    }
+
+    // MARK: - Удалённые сообщения
+
+    /// Сохраняет снимки сообщений в локальный архив удалённых (дубли игнорируются).
+    private func archiveDeleted(_ list: [Message]) {
+        guard !list.isEmpty else { return }
+        let snapshots: [SkyDeletedMessage] = list.map { message in
+            let content = SkyTDLib.archiveContent(message)
+            let title = chatItems[message.chatId]?.title ?? chats.first(where: { $0.id == message.chatId })?.title ?? "Чат"
+            return SkyDeletedMessage(
+                messageId: message.id,
+                chatId: message.chatId,
+                chatTitle: title,
+                date: message.date,
+                deletedAt: Date(),
+                isOutgoing: message.isOutgoing,
+                text: content.text,
+                kind: content.kind
+            )
+        }
+        if SkyDeletedStore.shared.add(snapshots) {
+            deletedMessages = SkyDeletedStore.shared.items
+        }
+    }
+
+    /// Удалённые сообщения в хронологическом порядке (для вставки в ленту чата).
+    func deletedForChat(_ chatId: Int64) -> [SkyDeletedMessage] {
+        deletedMessages.filter { $0.chatId == chatId }
+    }
+
+    /// Удалённые сообщения для архива: новые сверху. Если chatId == nil — по всем чатам.
+    func deletedArchive(chatId: Int64?) -> [SkyDeletedMessage] {
+        let filtered = chatId.map { id in deletedMessages.filter { $0.chatId == id } } ?? deletedMessages
+        return filtered.sorted { first, second in
+            if first.deletedAt != second.deletedAt { return first.deletedAt > second.deletedAt }
+            return first.messageId > second.messageId
+        }
+    }
+
+    func deletedCount(chatId: Int64? = nil) -> Int {
+        if let chatId {
+            return deletedMessages.reduce(0) { $0 + ($1.chatId == chatId ? 1 : 0) }
+        }
+        return deletedMessages.count
+    }
+
+    /// Удалить сообщение в Telegram (у всех или только у себя). Перед удалением снимок попадёт в архив.
+    func deleteMessage(chatId: Int64, messageId: Int64, revoke: Bool) {
+        guard let client else { return }
+        let snapshot = messages[chatId]?.first(where: { $0.id == messageId })
+        chatError = nil
+        do {
+            try client.deleteMessages(chatId: chatId, messageIds: [messageId], revoke: revoke) { [weak self] result in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    switch result {
+                    case .success:
+                        if let snapshot {
+                            self.archiveDeleted([snapshot])
+                        }
+                        if var list = self.messages[chatId] {
+                            list.removeAll { $0.id == messageId }
+                            self.messages[chatId] = list
+                        }
+                    case .failure(let error):
+                        self.chatError = self.describe(error)
+                    }
+                }
+            }
+        } catch {
+            chatError = describe(error)
+        }
+    }
+
+    /// Очистить архив удалённых: для одного чата или полностью.
+    func clearDeleted(chatId: Int64?) {
+        SkyDeletedStore.shared.removeAll(chatId: chatId)
+        deletedMessages = SkyDeletedStore.shared.items
+    }
+
+    /// Убрать один снимок из архива удалённых.
+    func removeDeletedItem(chatId: Int64, messageId: Int64) {
+        SkyDeletedStore.shared.remove(chatId: chatId, messageId: messageId)
+        deletedMessages = SkyDeletedStore.shared.items
     }
 
     // MARK: - Отправка сообщений

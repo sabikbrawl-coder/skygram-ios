@@ -20,215 +20,277 @@ extension Color {
     }
 }
 
-// MARK: - Настройки оформления
+// MARK: - Темы в стиле оригинального Telegram
 
 enum SkyThemePreset: String, CaseIterable, Identifiable {
-    case sky
-    case midnight
-    case ice
+    case night
+    case day
+    case black
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .sky: return "Скай"
-        case .midnight: return "Полночь"
-        case .ice: return "Лёд"
+        case .night: return "Ночь"
+        case .day: return "День"
+        case .black: return "Чёрная"
         }
     }
 
-    var background: [Color] {
+    var subtitle: String {
         switch self {
-        case .sky:
-            return [Color(hex: "#4E67E3"), Color(hex: "#5C78F0"), Color(hex: "#91A8FF")]
-        case .midnight:
-            return [Color(hex: "#0A0F2B"), Color(hex: "#1A2260"), Color(hex: "#354096")]
-        case .ice:
-            return [Color(hex: "#254B7C"), Color(hex: "#3C78B4"), Color(hex: "#84C3E4")]
+        case .night: return "тёмно-синяя"
+        case .day: return "светлая"
+        case .black: return "AMOLED"
         }
     }
 
-    var outgoingEnd: Color {
+    var isLight: Bool { self == .day }
+
+    var chatBackground: [Color] {
         switch self {
-        case .sky: return Color(hex: "#5A73E8")
-        case .midnight: return Color(hex: "#3948B4")
-        case .ice: return Color(hex: "#2E7AA6")
-        }
-    }
-
-    var backgroundGlow: Color {
-        switch self {
-        case .sky: return Color(hex: "#B6C6FF")
-        case .midnight: return Color(hex: "#6B7DFF")
-        case .ice: return Color(hex: "#C9EFFF")
-        }
-    }
-}
-
-enum SkyAccentOption: String, CaseIterable, Identifiable {
-    case mint
-    case sky
-    case lavender
-    case coral
-    case gold
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .mint: return "Мята"
-        case .sky: return "Небо"
-        case .lavender: return "Лаванда"
-        case .coral: return "Коралл"
-        case .gold: return "Золото"
-        }
-    }
-
-    var hex: String {
-        switch self {
-        case .mint: return "#3FE0C5"
-        case .sky: return "#74AEFF"
-        case .lavender: return "#B5A2FF"
-        case .coral: return "#FF8C9E"
-        case .gold: return "#FFD166"
-        }
-    }
-
-    var color: Color { Color(hex: hex) }
-}
-
-enum SkyBubbleStyle: String, CaseIterable, Identifiable {
-    case glass
-    case solid
-    case outline
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .glass: return "Стекло"
-        case .solid: return "Плотные"
-        case .outline: return "Контур"
+        case .night:
+            return [Color(hex: "#0E1621"), Color(hex: "#17212B"), Color(hex: "#1F3042")]
+        case .day:
+            return [Color(hex: "#DCE7F1"), Color(hex: "#EAF1F7"), Color(hex: "#F4F8FB")]
+        case .black:
+            return [Color(hex: "#000000"), Color(hex: "#0A0D12"), Color(hex: "#121A24")]
         }
     }
 }
 
 struct SkyPalette {
     let theme: SkyThemePreset
-    let accent: Color
 
-    var outgoingGradient: LinearGradient {
-        LinearGradient(
-            colors: [Color(hex: "#2E43BE"), theme.outgoingEnd, accent.opacity(0.90)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+    var isLight: Bool { theme.isLight }
+
+    // Акцент
+    var accent: Color {
+        switch theme {
+        case .day: return Color(hex: "#007AFF")
+        case .night, .black: return Color(hex: "#2AABEE")
+        }
     }
 
-    var card: Color { theme == .ice ? Color.white.opacity(0.18) : Color.white.opacity(0.12) }
-    var cardStrong: Color { Color(hex: "#0B1230").opacity(0.86) }
-    var tabBar: Color { Color(hex: "#080E2A").opacity(0.95) }
-    var incoming: Color { theme == .ice ? Color.white.opacity(0.24) : Color.white.opacity(0.15) }
-    var field: Color { Color.black.opacity(0.22) }
+    var link: Color {
+        switch theme {
+        case .day: return Color(hex: "#007AFF")
+        case .night, .black: return Color(hex: "#5EB5F7")
+        }
+    }
+
+    // Фоны
+    var listBackground: Color {
+        switch theme {
+        case .night: return Color(hex: "#17212B")
+        case .black: return Color(hex: "#0F0F0F")
+        case .day: return Color.white
+        }
+    }
+
+    var groupedBackground: Color {
+        switch theme {
+        case .night: return Color(hex: "#0E1621")
+        case .black: return Color.black
+        case .day: return Color(hex: "#EFEFF4")
+        }
+    }
+
+    var cellBackground: Color {
+        switch theme {
+        case .night: return Color(hex: "#1C2733")
+        case .black: return Color(hex: "#1C1C1E")
+        case .day: return Color.white
+        }
+    }
+
+    var barBackground: Color {
+        switch theme {
+        case .night: return Color(hex: "#1C2733")
+        case .black: return Color(hex: "#151515")
+        case .day: return Color(hex: "#F7F7F7")
+        }
+    }
+
+    var tabBarBackground: Color {
+        switch theme {
+        case .night: return Color(hex: "#17212B")
+        case .black: return Color(hex: "#0F0F0F")
+        case .day: return Color(hex: "#F7F7F7")
+        }
+    }
+
+    var fieldBackground: Color {
+        switch theme {
+        case .night, .black: return Color.white.opacity(0.10)
+        case .day: return Color.black.opacity(0.06)
+        }
+    }
+
+    var searchFieldBackground: Color {
+        switch theme {
+        case .night, .black: return Color(hex: "#0E1621").opacity(0.85)
+        case .day: return Color(hex: "#E9E9EE")
+        }
+    }
+
+    // Текст
+    var text: Color { isLight ? Color.black : Color.white }
+
+    var secondaryText: Color {
+        switch theme {
+        case .night: return Color(hex: "#8A9AA9")
+        case .black: return Color(hex: "#8E8E93")
+        case .day: return Color(hex: "#8E8E93")
+        }
+    }
+
+    var separator: Color { isLight ? Color.black.opacity(0.12) : Color.white.opacity(0.10) }
+
+    // Пузыри сообщений
+    var incomingBubble: Color {
+        switch theme {
+        case .night: return Color(hex: "#182533")
+        case .black: return Color(hex: "#26262A")
+        case .day: return Color.white
+        }
+    }
+
+    var outgoingBubble: Color {
+        switch theme {
+        case .night, .black: return Color(hex: "#2B5278")
+        case .day: return Color(hex: "#E1FFC7")
+        }
+    }
+
+    var incomingText: Color { isLight ? Color.black : Color.white }
+    var outgoingText: Color { isLight ? Color.black : Color.white }
+    var incomingMeta: Color { isLight ? Color(hex: "#8E8E93") : Color.white.opacity(0.55) }
+    var outgoingMeta: Color { isLight ? Color(hex: "#4FAE4E") : Color.white.opacity(0.62) }
+
+    // Служебные
+    var danger: Color {
+        switch theme {
+        case .day: return Color(hex: "#FF3B30")
+        case .night, .black: return Color(hex: "#FF6961")
+        }
+    }
+
+    var success: Color {
+        switch theme {
+        case .day: return Color(hex: "#34C759")
+        case .night, .black: return Color(hex: "#3FE0C5")
+        }
+    }
+
+    var warning: Color { Color(hex: "#FFCC00") }
+
+    var unreadBadge: Color { accent }
+    var tabSelected: Color { accent }
+    var tabUnselected: Color { secondaryText }
+
+    var dayHeaderBackground: Color {
+        switch theme {
+        case .day: return Color.black.opacity(0.08)
+        case .night, .black: return Color.black.opacity(0.38)
+        }
+    }
+
+    var dayHeaderText: Color {
+        switch theme {
+        case .day: return Color(hex: "#3A3A3C")
+        case .night, .black: return Color.white.opacity(0.92)
+        }
+    }
 }
+
+// MARK: - Настройки приложения
 
 final class SkySettings: ObservableObject {
     @Published var theme: SkyThemePreset { didSet { save() } }
-    @Published var accent: SkyAccentOption { didSet { save() } }
-    @Published var bubbleStyle: SkyBubbleStyle { didSet { save() } }
-    @Published var squareAvatars: Bool { didSet { save() } }
     @Published var largeText: Bool { didSet { save() } }
+    /// Просмотр удалённых сообщений: хранить уже загруженные сообщения, удалённые в Telegram, и показывать их в чате с пометкой «Удалено».
+    @Published var ghostMode: Bool { didSet { save() } }
 
     private let defaults = UserDefaults.standard
 
     init() {
-        theme = SkyThemePreset(rawValue: defaults.string(forKey: "skygram.native.theme") ?? "") ?? .sky
-        accent = SkyAccentOption(rawValue: defaults.string(forKey: "skygram.native.accent") ?? "") ?? .mint
-        bubbleStyle = SkyBubbleStyle(rawValue: defaults.string(forKey: "skygram.native.bubble") ?? "") ?? .glass
-        squareAvatars = defaults.object(forKey: "skygram.native.squareAvatars") as? Bool ?? false
+        theme = SkyThemePreset(rawValue: defaults.string(forKey: "skygram.native.tg.theme") ?? "") ?? .night
         largeText = defaults.object(forKey: "skygram.native.largeText") as? Bool ?? false
+        if defaults.object(forKey: "skygram.native.ghostMode") == nil {
+            ghostMode = true
+        } else {
+            ghostMode = defaults.bool(forKey: "skygram.native.ghostMode")
+        }
     }
 
     private func save() {
-        defaults.set(theme.rawValue, forKey: "skygram.native.theme")
-        defaults.set(accent.rawValue, forKey: "skygram.native.accent")
-        defaults.set(bubbleStyle.rawValue, forKey: "skygram.native.bubble")
-        defaults.set(squareAvatars, forKey: "skygram.native.squareAvatars")
+        defaults.set(theme.rawValue, forKey: "skygram.native.tg.theme")
         defaults.set(largeText, forKey: "skygram.native.largeText")
+        defaults.set(ghostMode, forKey: "skygram.native.ghostMode")
     }
 
-    var palette: SkyPalette { SkyPalette(theme: theme, accent: accent.color) }
+    var palette: SkyPalette { SkyPalette(theme: theme) }
 }
 
-// MARK: - Фон и фирменные элементы
+// MARK: - Фон чата (обои в стиле Telegram)
 
 struct SkyBackground: View {
     @EnvironmentObject private var settings: SkySettings
 
     var body: some View {
+        let palette = settings.palette
         GeometryReader { geo in
             ZStack {
                 LinearGradient(
-                    colors: settings.theme.background,
+                    colors: settings.theme.chatBackground,
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
 
                 Circle()
-                    .fill(settings.theme.backgroundGlow.opacity(0.30))
-                    .frame(width: geo.size.width * 1.15, height: geo.size.width * 1.15)
-                    .blur(radius: 90)
-                    .offset(x: -geo.size.width * 0.30, y: -geo.size.height * 0.30)
+                    .fill(palette.accent.opacity(palette.isLight ? 0.10 : 0.16))
+                    .frame(width: geo.size.width * 1.10, height: geo.size.width * 1.10)
+                    .blur(radius: 95)
+                    .offset(x: -geo.size.width * 0.28, y: -geo.size.height * 0.30)
 
                 Circle()
-                    .fill(Color.white.opacity(0.10))
+                    .fill(Color.white.opacity(palette.isLight ? 0.35 : 0.06))
                     .frame(width: geo.size.width * 0.95, height: geo.size.width * 0.95)
-                    .blur(radius: 85)
-                    .offset(x: geo.size.width * 0.34, y: geo.size.height * 0.20)
-
-                Circle()
-                    .fill(Color(hex: "#131E63").opacity(0.42))
-                    .frame(width: geo.size.width * 1.05, height: geo.size.width * 1.05)
-                    .blur(radius: 105)
-                    .offset(x: geo.size.width * 0.10, y: geo.size.height * 0.46)
+                    .blur(radius: 90)
+                    .offset(x: geo.size.width * 0.32, y: geo.size.height * 0.22)
             }
         }
         .ignoresSafeArea()
     }
 }
 
+// MARK: - Логотип и фирменные элементы
+
+/// Логотип SkyGram в стиле бумажного самолётика Telegram.
 struct BrandMark: View {
     var size: CGFloat = 72
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+            Circle()
                 .fill(
                     LinearGradient(
-                        colors: [Color(hex: "#B1C7FF"), Color(hex: "#6F8EFF"), Color(hex: "#3A50D0")],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
+                        colors: [Color(hex: "#37BBFE"), Color(hex: "#1D93D2"), Color(hex: "#007DBB")],
+                        startPoint: .top,
+                        endPoint: .bottom
                     )
                 )
 
-            Circle()
-                .fill(Color.white.opacity(0.20))
-                .frame(width: size * 0.56, height: size * 0.56)
-                .offset(x: size * 0.22, y: -size * 0.26)
-                .blur(radius: size * 0.08)
-
             Image(systemName: "paperplane.fill")
-                .font(.system(size: size * 0.43, weight: .bold))
+                .font(.system(size: size * 0.46, weight: .bold))
                 .foregroundColor(.white)
                 .rotationEffect(.degrees(-10))
-                .shadow(color: Color(hex: "#1B2A82").opacity(0.55), radius: size * 0.06, x: 0, y: size * 0.04)
+                .offset(x: -size * 0.02, y: size * 0.01)
+                .shadow(color: Color.black.opacity(0.18), radius: size * 0.03, x: 0, y: size * 0.02)
         }
         .frame(width: size, height: size)
-        .overlay(
-            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.32), lineWidth: max(1, size * 0.012))
-        )
-        .shadow(color: Color(hex: "#1B2A82").opacity(0.45), radius: size * 0.20, x: 0, y: size * 0.10)
+        .shadow(color: Color(hex: "#007DBB").opacity(0.28), radius: size * 0.12, x: 0, y: size * 0.06)
     }
 }
 
@@ -240,112 +302,83 @@ struct VerifiedBadge: View {
             Circle()
                 .fill(
                     LinearGradient(
-                        colors: [Color(hex: "#A7DCFF"), Color(hex: "#4A88FF")],
+                        colors: [Color(hex: "#59B8FF"), Color(hex: "#1E88E5")],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
 
             Image(systemName: "checkmark")
-                .font(.system(size: size * 0.52, weight: .black))
+                .font(.system(size: size * 0.50, weight: .black))
                 .foregroundColor(.white)
         }
         .frame(width: size, height: size)
-        .overlay(Circle().strokeBorder(Color.white.opacity(0.38), lineWidth: max(0.7, size * 0.05)))
         .accessibilityLabel("Подтверждён")
     }
 }
 
 struct CreatorPill: View {
-    @EnvironmentObject private var settings: SkySettings
-
     var body: some View {
-        HStack(spacing: 6) {
-            VerifiedBadge(size: 15)
+        HStack(spacing: 4) {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 10, weight: .bold))
             Text("Создатель SkyGram")
-                .font(.system(size: 12, weight: .heavy, design: .rounded))
-                .foregroundColor(.white)
+                .font(.system(size: 11, weight: .semibold))
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .foregroundColor(.white)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
         .background(
-            Capsule()
-                .fill(
-                    LinearGradient(
-                        colors: [settings.accent.color.opacity(0.42), Color.white.opacity(0.13)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
+            LinearGradient(
+                colors: [Color(hex: "#3EA6FF"), Color(hex: "#1F7AE0")],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
         )
-        .overlay(Capsule().strokeBorder(settings.accent.color.opacity(0.82), lineWidth: 1))
+        .clipShape(Capsule())
     }
 }
 
-struct GlassCardModifier: ViewModifier {
+/// Круглая иконка-кнопка в стиле навигационных кнопок Telegram.
+struct SkyIconButton: View {
     @EnvironmentObject private var settings: SkySettings
-    let radius: CGFloat
-    let strong: Bool
 
-    func body(content: Content) -> some View {
-        content
-            .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(strong ? settings.palette.cardStrong : settings.palette.card)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
-            )
-    }
-}
-
-extension View {
-    func glassCard(radius: CGFloat = 24, strong: Bool = false) -> some View {
-        modifier(GlassCardModifier(radius: radius, strong: strong))
-    }
-}
-
-struct RoundIconButton: View {
     let icon: String
     let label: String
-    var size: CGFloat = 42
+    var size: CGFloat = 36
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: size * 0.40, weight: .bold))
-                .foregroundColor(.white)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(settings.palette.accent)
                 .frame(width: size, height: size)
-                .background(Circle().fill(Color.white.opacity(0.14)))
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
     }
 }
 
+// MARK: - Аватар
+
 struct AvatarView: View {
     @EnvironmentObject private var service: TelegramService
-    @EnvironmentObject private var settings: SkySettings
 
     let fileId: Int?
     let title: String
     var size: CGFloat = 52
 
     private let gradients: [[Color]] = [
-        [Color(hex: "#7D9BFF"), Color(hex: "#4A61D8")],
-        [Color(hex: "#69D8D0"), Color(hex: "#2F8DA6")],
-        [Color(hex: "#C0A5FF"), Color(hex: "#7558D6")],
-        [Color(hex: "#FFB39E"), Color(hex: "#E66C82")],
-        [Color(hex: "#FFD982"), Color(hex: "#D69A3D")],
-        [Color(hex: "#9BE0B0"), Color(hex: "#3D9C74")]
+        [Color(hex: "#5EB5F7"), Color(hex: "#2A7FD4")],
+        [Color(hex: "#FFB56B"), Color(hex: "#E8792B")],
+        [Color(hex: "#7FD98A"), Color(hex: "#3FA152")],
+        [Color(hex: "#C79BFF"), Color(hex: "#8B5CD6")],
+        [Color(hex: "#FF9AA8"), Color(hex: "#E05A72")],
+        [Color(hex: "#6BD5D0"), Color(hex: "#2E9E9A")],
+        [Color(hex: "#F7C948"), Color(hex: "#D69A1B")]
     ]
-
-    private var cornerRadius: CGFloat {
-        settings.squareAvatars ? max(12, size * 0.28) : size / 2
-    }
 
     private var initials: String {
         SkyFormat.initials(title)
@@ -354,7 +387,7 @@ struct AvatarView: View {
     private var gradient: LinearGradient {
         let sum = title.unicodeScalars.reduce(0) { $0 + Int($1.value) }
         let colors = gradients[abs(sum) % gradients.count]
-        return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+        return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
     }
 
     var body: some View {
@@ -369,17 +402,14 @@ struct AvatarView: View {
             } else {
                 gradient
                 Text(initials)
-                    .font(.system(size: size * 0.36, weight: .heavy, design: .rounded))
+                    .font(.system(size: size * 0.40, weight: .semibold, design: .rounded))
                     .foregroundColor(.white)
                     .minimumScaleFactor(0.7)
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.20), lineWidth: 1)
-        )
+        .clipShape(Circle())
+        .overlay(Circle().strokeBorder(Color.black.opacity(0.06), lineWidth: 0.5))
         .task(id: fileId) {
             if let fileId {
                 service.requestFile(fileId: fileId)
@@ -405,10 +435,24 @@ enum SkyFormat {
         return f
     }()
 
+    private static let weekdayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "ru_RU")
+        f.dateFormat = "EE"
+        return f
+    }()
+
     private static let dayFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "ru_RU")
         f.dateFormat = "d MMMM"
+        return f
+    }()
+
+    private static let dayYearFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "ru_RU")
+        f.dateFormat = "d MMMM yyyy"
         return f
     }()
 
@@ -422,7 +466,11 @@ enum SkyFormat {
         let date = Date(timeIntervalSince1970: TimeInterval(timestamp))
         let calendar = Calendar.current
         if calendar.isDateInToday(date) { return time(timestamp) }
-        if calendar.isDateInYesterday(date) { return "Вчера" }
+        if calendar.isDateInYesterday(date) { return "вчера" }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: Date())).day ?? 99
+        if days >= 0 && days < 7 {
+            return weekdayFormatter.string(from: date)
+        }
         return listDateFormatter.string(from: date)
     }
 
@@ -431,7 +479,30 @@ enum SkyFormat {
         let calendar = Calendar.current
         if calendar.isDateInToday(date) { return "Сегодня" }
         if calendar.isDateInYesterday(date) { return "Вчера" }
-        return dayFormatter.string(from: date)
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: Date())
+        return sameYear ? dayFormatter.string(from: date) : dayYearFormatter.string(from: date)
+    }
+
+    /// Дата удаления сообщения для архива: «Сегодня, 12:30», «Вчера, 12:30» или «27.12.26, 12:30».
+    static func deletedStamp(_ date: Date) -> String {
+        let timestamp = Int(date.timeIntervalSince1970)
+        let calendar = Calendar.current
+        let clock = time(timestamp)
+        if calendar.isDateInToday(date) { return "Сегодня, \(clock)" }
+        if calendar.isDateInYesterday(date) { return "Вчера, \(clock)" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ru_RU")
+        formatter.dateFormat = "dd.MM.yy, HH:mm"
+        return formatter.string(from: date)
+    }
+
+    static func fullDate(_ timestamp: Int) -> String {
+        guard timestamp > 0 else { return "" }
+        let date = Date(timeIntervalSince1970: TimeInterval(timestamp))
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ru_RU")
+        formatter.dateFormat = "d MMMM yyyy, HH:mm"
+        return formatter.string(from: date)
     }
 
     static func duration(_ seconds: Int) -> String {

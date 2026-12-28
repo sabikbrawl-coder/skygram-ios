@@ -2,7 +2,40 @@ import SwiftUI
 import UIKit
 import TDLibKit
 
-// MARK: - Экран переписки
+// MARK: - Элемент ленты чата (живое или удалённое сообщение)
+
+private enum ChatTimelineItem: Identifiable {
+    case live(Message)
+    case deleted(SkyDeletedMessage)
+
+    var id: String {
+        switch self {
+        case .live(let message): return "live-\(message.id)"
+        case .deleted(let item): return "deleted-\(item.chatId)-\(item.messageId)"
+        }
+    }
+
+    var timestamp: Int {
+        switch self {
+        case .live(let message): return message.date
+        case .deleted(let item): return item.date
+        }
+    }
+
+    var messageId: Int64 {
+        switch self {
+        case .live(let message): return message.id
+        case .deleted(let item): return item.messageId
+        }
+    }
+
+    var isDeleted: Bool {
+        if case .deleted = self { return true }
+        return false
+    }
+}
+
+// MARK: - Экран переписки в стиле Telegram
 
 struct ChatView: View {
     let chatId: Int64
@@ -13,18 +46,36 @@ struct ChatView: View {
 
     @State private var draft = ""
     @State private var showProfile = false
+    @State private var showArchive = false
     @FocusState private var composerFocused: Bool
+
+    private var palette: SkyPalette { settings.palette }
 
     private var chat: SkyChat? { service.chat(for: chatId) }
     private var messages: [Message] { service.messages[chatId] ?? [] }
     private var isLoaded: Bool { service.historyLoaded.contains(chatId) }
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var deletedCount: Int { service.deletedCount(chatId: chatId) }
+
+    /// Лента: живые сообщения + (если включён просмотр удалённых) снимки удалённых на своих местах.
+    private var timeline: [ChatTimelineItem] {
+        var items: [ChatTimelineItem] = messages.map { .live($0) }
+        if settings.ghostMode {
+            items.append(contentsOf: service.deletedForChat(chatId).map { .deleted($0) })
+        }
+        return items.sorted { first, second in
+            if first.timestamp != second.timestamp { return first.timestamp < second.timestamp }
+            if first.messageId != second.messageId { return first.messageId < second.messageId }
+            return !first.isDeleted && second.isDeleted
+        }
+    }
 
     var body: some View {
         ZStack {
             SkyBackground()
             VStack(spacing: 0) {
                 header
+                ghostStrip
                 messagesArea
                 composer
             }
@@ -40,8 +91,11 @@ struct ChatView: View {
         .sheet(isPresented: $showProfile) {
             ChatProfileSheet(chatId: chatId)
         }
+        .sheet(isPresented: $showArchive) {
+            DeletedArchiveView(chatId: chatId)
+        }
         .alert(
-            "Сообщение не отправлено",
+            "Не удалось выполнить",
             isPresented: Binding(
                 get: { service.chatError != nil },
                 set: { if !$0 { service.chatError = nil } }
@@ -53,74 +107,133 @@ struct ChatView: View {
         }
     }
 
-    // MARK: Шапка
+    // MARK: Шапка в стиле Telegram
 
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Button {
                 dismiss()
             } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 17, weight: .heavy))
-                    .foregroundColor(.white)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Color(hex: "#0B1025").opacity(0.55)))
-                    .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+                HStack(spacing: 2) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 18, weight: .semibold))
+                    Text("Чаты")
+                        .font(.system(size: 16, weight: .regular))
+                }
+                .foregroundColor(palette.accent)
+                .frame(height: 36)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Назад")
 
+            Spacer(minLength: 0)
+
             Button {
                 showProfile = true
             } label: {
-                HStack(spacing: 10) {
-                    AvatarView(fileId: chat?.photoFileId, title: chat?.title ?? "Чат", size: 38)
-                    VStack(alignment: .leading, spacing: 1) {
-                        HStack(spacing: 5) {
+                HStack(spacing: 8) {
+                    AvatarView(fileId: chat?.photoFileId, title: chat?.title ?? "Чат", size: 32)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 4) {
                             Text(chat?.title ?? "Чат")
-                                .font(.system(size: 16, weight: .heavy, design: .rounded))
-                                .foregroundColor(.white)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(palette.text)
                                 .lineLimit(1)
                             if let chat, service.isCreator(chat: chat) {
-                                VerifiedBadge(size: 14)
+                                VerifiedBadge(size: 13)
                             }
                         }
-                        if let chat, service.isCreator(chat: chat) {
-                            Text("Создатель SkyGram")
-                                .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                                .foregroundColor(settings.accent.color)
-                        } else {
-                            Text(chat?.kind.label ?? "Чат")
-                                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                                .foregroundColor(.white.opacity(0.64))
-                        }
+                        Text(headerSubtitle)
+                            .font(.system(size: 11.5, weight: .regular))
+                            .foregroundColor(palette.secondaryText)
+                            .lineLimit(1)
                     }
-                    Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
+            Spacer(minLength: 0)
+
+            Button {
+                showArchive = true
+            } label: {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "eye.slash")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(palette.accent)
+                        .frame(width: 32, height: 34)
+                    if deletedCount > 0 {
+                        Text(deletedCount > 99 ? "99+" : "\(deletedCount)")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 4)
+                            .frame(minWidth: 16, minHeight: 16)
+                            .background(Capsule().fill(Color(hex: "#FF3B30")))
+                            .offset(x: 5, y: -2)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Удалённые сообщения этого чата")
+
             Button {
                 showProfile = true
             } label: {
                 Image(systemName: "info.circle")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(.white)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Color(hex: "#0B1025").opacity(0.55)))
-                    .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(palette.accent)
+                    .frame(width: 30, height: 34)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Профиль")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color(hex: "#070C22").opacity(0.42))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(palette.barBackground.ignoresSafeArea(edges: .top))
         .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(Color.white.opacity(0.08))
-                .frame(height: 1)
+            Rectangle().fill(palette.separator).frame(height: 0.5)
+        }
+    }
+
+    private var headerSubtitle: String {
+        if let chat, service.isCreator(chat: chat) { return "Создатель SkyGram" }
+        return chat?.kind.label ?? "Чат"
+    }
+
+    // MARK: Полоса удалённых сообщений
+
+    @ViewBuilder
+    private var ghostStrip: some View {
+        if deletedCount > 0 {
+            HStack(spacing: 7) {
+                Image(systemName: "eye.slash.fill")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundColor(palette.danger)
+                Text(settings.ghostMode ? "Показаны удалённые: \(deletedCount)" : "Удалённых в архиве: \(deletedCount)")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(palette.secondaryText)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button(settings.ghostMode ? "Скрыть" : "Показать") {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        settings.ghostMode.toggle()
+                    }
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(palette.accent)
+                Button("Архив") {
+                    showArchive = true
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(palette.accent)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(palette.barBackground)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(palette.separator).frame(height: 0.5)
+            }
         }
     }
 
@@ -129,32 +242,28 @@ struct ChatView: View {
     private var messagesArea: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                if let error = service.historyErrors[chatId], messages.isEmpty {
+                let items = timeline
+                if let error = service.historyErrors[chatId], items.isEmpty {
                     errorState(error)
-                } else if !isLoaded && messages.isEmpty {
+                } else if !isLoaded && items.isEmpty {
                     loadingState
-                } else if messages.isEmpty {
+                } else if items.isEmpty {
                     emptyState
                 } else {
-                    LazyVStack(spacing: 8) {
+                    LazyVStack(spacing: 6) {
                         if service.hasMoreHistory[chatId] == true {
                             ProgressView()
-                                .tint(.white.opacity(0.7))
+                                .tint(palette.secondaryText)
                                 .scaleEffect(0.8)
                                 .frame(height: 26)
                         }
-                        ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
-                            VStack(spacing: 8) {
-                                if needsDayHeader(index: index) {
-                                    Text(SkyFormat.dayHeader(message.date))
-                                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                                        .foregroundColor(.white.opacity(0.78))
-                                        .padding(.horizontal, 11)
-                                        .padding(.vertical, 5)
-                                        .background(Capsule().fill(Color(hex: "#0B1025").opacity(0.42)))
+                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                            VStack(spacing: 6) {
+                                if needsDayHeader(index: index, items: items) {
+                                    dayHeader(item.timestamp)
                                 }
-                                MessageRow(message: message)
-                                    .id(message.id)
+                                messageView(for: item, items: items, index: index)
+                                    .id(item.id)
                             }
                             .onAppear {
                                 if index == 0 && service.hasMoreHistory[chatId] == true {
@@ -163,8 +272,8 @@ struct ChatView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.top, 10)
+                    .padding(.horizontal, 10)
+                    .padding(.top, 8)
                     .padding(.bottom, 8)
                 }
             }
@@ -174,7 +283,7 @@ struct ChatView: View {
                     scrollToBottom(proxy, animated: false)
                 }
             }
-            .onChange(of: messages.last?.id) { _ in
+            .onChange(of: timeline.last?.id) { _ in
                 scrollToBottom(proxy, animated: true)
             }
             .onChange(of: composerFocused) { focused in
@@ -185,76 +294,85 @@ struct ChatView: View {
         }
     }
 
-    private var loadingState: some View {
-        VStack(spacing: 10) {
-            ProgressView()
-                .tint(.white)
-            Text("Загружаем сообщения…")
-                .font(.system(size: 13.5, weight: .semibold, design: .rounded))
-                .foregroundColor(.white.opacity(0.72))
+    @ViewBuilder
+    private func messageView(for item: ChatTimelineItem, items: [ChatTimelineItem], index: Int) -> some View {
+        switch item {
+        case .live(let message):
+            let next: ChatTimelineItem? = index + 1 < items.count ? items[index + 1] : nil
+            let showTail = shouldShowTail(message: message, next: next)
+            MessageRow(message: message, showTail: showTail, nextIsSameSender: nextSameSender(message: message, next: next))
+                .contextMenu {
+                    Button {
+                        UIPasteboard.general.string = SkyTDLib.archiveContent(message).text
+                    } label: {
+                        Label("Копировать", systemImage: "doc.on.doc")
+                    }
+                    Button(role: .destructive) {
+                        service.deleteMessage(chatId: chatId, messageId: message.id, revoke: true)
+                    } label: {
+                        Label("Удалить у всех", systemImage: "trash")
+                    }
+                    Button(role: .destructive) {
+                        service.deleteMessage(chatId: chatId, messageId: message.id, revoke: false)
+                    } label: {
+                        Label("Удалить у меня", systemImage: "trash.slash")
+                    }
+                }
+
+        case .deleted(let deleted):
+            DeletedMessageRow(item: deleted)
+                .contextMenu {
+                    Button {
+                        UIPasteboard.general.string = deleted.text
+                    } label: {
+                        Label("Копировать текст", systemImage: "doc.on.doc")
+                    }
+                    Button(role: .destructive) {
+                        service.removeDeletedItem(chatId: deleted.chatId, messageId: deleted.messageId)
+                    } label: {
+                        Label("Убрать из архива", systemImage: "trash.slash")
+                    }
+                }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 70)
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "bubble.left.and.bubble.right.fill")
-                .font(.system(size: 32, weight: .bold))
-                .foregroundColor(.white.opacity(0.6))
-            Text("Пока нет сообщений")
-                .font(.system(size: 18, weight: .heavy, design: .rounded))
-                .foregroundColor(.white)
-            Text("Напишите первое сообщение — оно уйдёт через MTProto (TDLib).")
-                .font(.system(size: 13.5, weight: .medium))
-                .foregroundColor(.white.opacity(0.7))
-                .multilineTextAlignment(.center)
+    private func shouldShowTail(message: Message, next: ChatTimelineItem?) -> Bool {
+        guard let next else { return true }
+        switch next {
+        case .deleted:
+            return true
+        case .live(let nextMessage):
+            if nextMessage.isOutgoing != message.isOutgoing { return true }
+            // Хвостик у последнего сообщения серии (разница во времени меньше 5 минут).
+            return abs(nextMessage.date - message.date) > 300
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 26)
-        .padding(.top, 60)
     }
 
-    private func errorState(_ message: String) -> some View {
-        VStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 28, weight: .bold))
-                .foregroundColor(Color(hex: "#FFD166"))
-            Text("Не удалось загрузить историю")
-                .font(.system(size: 17, weight: .heavy, design: .rounded))
-                .foregroundColor(.white)
-            Text(message)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundColor(.white.opacity(0.7))
-                .multilineTextAlignment(.center)
-            Button {
-                service.reloadHistory(chatId)
-            } label: {
-                Text("Повторить")
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundColor(Color(hex: "#10183A"))
-                    .padding(.horizontal, 18)
-                    .frame(height: 40)
-                    .background(Capsule().fill(settings.accent.color))
-            }
-            .buttonStyle(.plain)
+    private func nextSameSender(message: Message, next: ChatTimelineItem?) -> Bool {
+        guard let next, case .live(let nextMessage) = next else { return false }
+        return nextMessage.isOutgoing == message.isOutgoing && abs(nextMessage.date - message.date) <= 300
+    }
+
+    private func dayHeader(_ timestamp: Int) -> some View {
+        Text(SkyFormat.dayHeader(timestamp))
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundColor(palette.dayHeaderText)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(palette.dayHeaderBackground))
             .padding(.top, 4)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 24)
-        .padding(.top, 60)
     }
 
-    private func needsDayHeader(index: Int) -> Bool {
+    private func needsDayHeader(index: Int, items: [ChatTimelineItem]) -> Bool {
         guard index > 0 else { return true }
         let calendar = Calendar.current
-        let current = Date(timeIntervalSince1970: TimeInterval(messages[index].date))
-        let previous = Date(timeIntervalSince1970: TimeInterval(messages[index - 1].date))
+        let current = Date(timeIntervalSince1970: TimeInterval(items[index].timestamp))
+        let previous = Date(timeIntervalSince1970: TimeInterval(items[index - 1].timestamp))
         return !calendar.isDate(current, inSameDayAs: previous)
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool) {
-        guard let lastId = messages.last?.id else { return }
+        guard let lastId = timeline.last?.id else { return }
         if animated {
             withAnimation(.easeOut(duration: 0.22)) {
                 proxy.scrollTo(lastId, anchor: .bottom)
@@ -264,66 +382,109 @@ struct ChatView: View {
         }
     }
 
-    // MARK: Поле ввода
+    private var loadingState: some View {
+        VStack(spacing: 10) {
+            ProgressView()
+                .tint(palette.secondaryText)
+            Text("Загружаем сообщения…")
+                .font(.system(size: 13.5, weight: .regular))
+                .foregroundColor(palette.secondaryText)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 70)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 9) {
+            Image(systemName: "bubble.left.and.bubble.right")
+                .font(.system(size: 34, weight: .regular))
+                .foregroundColor(palette.secondaryText.opacity(0.8))
+            Text("Пока нет сообщений")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundColor(palette.text)
+            Text("Напишите первое сообщение — оно уйдёт через MTProto (TDLib).")
+                .font(.system(size: 13.5, weight: .regular))
+                .foregroundColor(palette.secondaryText)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 26)
+        .padding(.top, 60)
+    }
+
+    private func errorState(_ message: String) -> some View {
+        VStack(spacing: 9) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 30, weight: .regular))
+                .foregroundColor(palette.warning)
+            Text("Не удалось загрузить историю")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(palette.text)
+            Text(message)
+                .font(.system(size: 13, weight: .regular))
+                .foregroundColor(palette.secondaryText)
+                .multilineTextAlignment(.center)
+            Button {
+                service.reloadHistory(chatId)
+            } label: {
+                Text("Повторить")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 20)
+                    .frame(height: 40)
+                    .background(Capsule().fill(palette.accent))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 4)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 24)
+        .padding(.top, 60)
+    }
+
+    // MARK: Поле ввода в стиле Telegram
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("Сообщение…", text: $draft, axis: .vertical)
+            TextField("Сообщение", text: $draft, axis: .vertical)
                 .lineLimit(1...5)
                 .textFieldStyle(.plain)
-                .font(.system(size: 16, weight: .medium))
-                .foregroundColor(.white)
-                .tint(settings.accent.color)
+                .font(.system(size: 16, weight: .regular))
+                .foregroundColor(palette.text)
+                .tint(palette.accent)
                 .focused($composerFocused)
-                .padding(.horizontal, 15)
-                .padding(.vertical, 11)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 9)
                 .background(
-                    RoundedRectangle(cornerRadius: 21, style: .continuous)
-                        .fill(Color(hex: "#0B1025").opacity(0.86))
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(palette.fieldBackground)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 21, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(palette.separator, lineWidth: 0.5)
                 )
 
             Button(action: send) {
                 Image(systemName: "arrow.up")
-                    .font(.system(size: 18, weight: .heavy))
-                    .foregroundColor(canSend ? Color(hex: "#10183A") : Color.white.opacity(0.45))
-                    .frame(width: 44, height: 44)
-                    .background(sendButtonBackground)
-                    .overlay(Circle().strokeBorder(Color.white.opacity(canSend ? 0.4 : 0.14), lineWidth: 1))
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(canSend ? palette.accent : palette.secondaryText.opacity(0.35)))
             }
             .buttonStyle(.plain)
             .disabled(!canSend)
             .accessibilityLabel("Отправить")
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 10)
+        .padding(.top, 7)
+        .padding(.bottom, 7)
         .background(
-            Color(hex: "#070C22")
-                .opacity(0.55)
+            palette.barBackground
                 .ignoresSafeArea(edges: .bottom)
         )
         .overlay(alignment: .top) {
-            Rectangle()
-                .fill(Color.white.opacity(0.08))
-                .frame(height: 1)
+            Rectangle().fill(palette.separator).frame(height: 0.5)
         }
-    }
-
-    private var sendButtonBackground: AnyShapeStyle {
-        if canSend {
-            return AnyShapeStyle(
-                LinearGradient(
-                    colors: [Color(hex: "#D6D1FF"), settings.accent.color],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
-        }
-        return AnyShapeStyle(Color.white.opacity(0.14))
     }
 
     private func send() {
@@ -334,47 +495,63 @@ struct ChatView: View {
     }
 }
 
-// MARK: - Пузырь сообщения
+// MARK: - Пузырь сообщения в стиле Telegram
+
+struct TelegramBubbleShape: Shape {
+    var isOutgoing: Bool
+    var hasTail: Bool = true
+
+    func path(in rect: CGRect) -> Path {
+        let radius: CGFloat = 18
+        guard hasTail else {
+            return Path(roundedRect: rect, cornerRadius: radius)
+        }
+        let tail: CGFloat = 7
+        let body = CGRect(
+            x: isOutgoing ? rect.minX : rect.minX + tail,
+            y: rect.minY,
+            width: max(0, rect.width - tail),
+            height: rect.height
+        )
+        var path = Path(roundedRect: body, cornerRadius: radius)
+        var tailPath = Path()
+        if isOutgoing {
+            tailPath.move(to: CGPoint(x: body.maxX - 2, y: rect.maxY - 15))
+            tailPath.addQuadCurve(
+                to: CGPoint(x: rect.maxX, y: rect.maxY),
+                control: CGPoint(x: body.maxX - 1, y: rect.maxY - 4)
+            )
+            tailPath.addQuadCurve(
+                to: CGPoint(x: body.maxX - 16, y: rect.maxY),
+                control: CGPoint(x: rect.maxX - 5, y: rect.maxY - 1)
+            )
+            tailPath.closeSubpath()
+        } else {
+            tailPath.move(to: CGPoint(x: body.minX + 2, y: rect.maxY - 15))
+            tailPath.addQuadCurve(
+                to: CGPoint(x: rect.minX, y: rect.maxY),
+                control: CGPoint(x: body.minX + 1, y: rect.maxY - 4)
+            )
+            tailPath.addQuadCurve(
+                to: CGPoint(x: body.minX + 16, y: rect.maxY),
+                control: CGPoint(x: rect.minX + 5, y: rect.maxY - 1)
+            )
+            tailPath.closeSubpath()
+        }
+        path.addPath(tailPath)
+        return path
+    }
+}
 
 struct MessageRow: View {
     @EnvironmentObject private var settings: SkySettings
 
     let message: Message
+    var showTail: Bool = true
+    var nextIsSameSender: Bool = false
 
-    private var fontSize: CGFloat { settings.largeText ? 18 : 15.5 }
-
-    private var bubbleShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
-    }
-
-    private var bubbleFill: AnyShapeStyle {
-        let palette = settings.palette
-        switch settings.bubbleStyle {
-        case .glass:
-            return message.isOutgoing
-                ? AnyShapeStyle(palette.outgoingGradient)
-                : AnyShapeStyle(palette.incoming)
-        case .solid:
-            return message.isOutgoing
-                ? AnyShapeStyle(palette.outgoingGradient)
-                : AnyShapeStyle(Color(hex: "#1B2554").opacity(0.92))
-        case .outline:
-            return message.isOutgoing
-                ? AnyShapeStyle(palette.accent.opacity(0.20))
-                : AnyShapeStyle(Color.white.opacity(0.06))
-        }
-    }
-
-    private var bubbleBorder: Color {
-        switch settings.bubbleStyle {
-        case .glass:
-            return Color.white.opacity(0.14)
-        case .solid:
-            return Color.white.opacity(0.10)
-        case .outline:
-            return (message.isOutgoing ? settings.palette.accent : Color.white).opacity(0.55)
-        }
-    }
+    private var palette: SkyPalette { settings.palette }
+    private var fontSize: CGFloat { settings.largeText ? 18 : 16.5 }
 
     private var isPending: Bool {
         if let state = message.sendingState, case .messageSendingStatePending = state { return true }
@@ -386,50 +563,116 @@ struct MessageRow: View {
         return false
     }
 
+    private var bubbleColor: Color {
+        message.isOutgoing ? palette.outgoingBubble : palette.incomingBubble
+    }
+
+    private var textColor: Color {
+        message.isOutgoing ? palette.outgoingText : palette.incomingText
+    }
+
+    private var metaColor: Color {
+        isFailed ? palette.danger : (message.isOutgoing ? palette.outgoingMeta : palette.incomingMeta)
+    }
+
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
-            if message.isOutgoing { Spacer(minLength: 46) }
+            if message.isOutgoing { Spacer(minLength: 44) }
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 3) {
                 MessageContentView(message: message)
                     .font(.system(size: fontSize, weight: .regular))
-                    .foregroundColor(.white)
-                    .shadow(color: Color.black.opacity(message.isOutgoing ? 0.18 : 0.0), radius: 1.5, x: 0, y: 1)
+                    .foregroundColor(textColor)
 
-                HStack(spacing: 5) {
-                    if isPending {
-                        Image(systemName: "clock")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(.white.opacity(0.62))
-                    }
-                    Text(isFailed ? "Не отправлено" : SkyFormat.time(message.date))
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                        .foregroundColor(isFailed ? Color(hex: "#FFB4B4") : Color.white.opacity(0.62))
-                    if isFailed {
-                        Image(systemName: "exclamationmark.circle.fill")
-                            .font(.system(size: 10.5, weight: .bold))
-                            .foregroundColor(Color(hex: "#FFB4B4"))
-                    } else if message.isOutgoing && !isPending {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 9.5, weight: .heavy))
-                            .foregroundColor(.white.opacity(0.62))
-                    }
+                HStack(spacing: 3) {
                     if message.editDate > 0 {
                         Text("изм.")
+                            .font(.system(size: 11, weight: .regular))
+                            .foregroundColor(metaColor)
+                    }
+                    if isPending {
+                        Image(systemName: "clock")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.5))
+                            .foregroundColor(metaColor)
+                    }
+                    Text(isFailed ? "Не отправлено" : SkyFormat.time(message.date))
+                        .font(.system(size: 11, weight: .regular))
+                        .foregroundColor(metaColor)
+                    if isFailed {
+                        Image(systemName: "exclamationmark.circle.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(palette.danger)
+                    } else if message.isOutgoing && !isPending {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(metaColor)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(bubbleShape.fill(bubbleFill))
-            .overlay(bubbleShape.strokeBorder(bubbleBorder, lineWidth: 1))
+            .padding(.leading, message.isOutgoing ? 11 : 11 + (showTail ? 7 : 0))
+            .padding(.trailing, message.isOutgoing ? 11 + (showTail ? 7 : 0) : 11)
+            .padding(.top, 7)
+            .padding(.bottom, 6)
+            .background(
+                TelegramBubbleShape(isOutgoing: message.isOutgoing, hasTail: showTail)
+                    .fill(bubbleColor)
+            )
+            .shadow(color: Color.black.opacity(palette.isLight ? 0.07 : 0), radius: 1, x: 0, y: 0.5)
 
-            if !message.isOutgoing { Spacer(minLength: 46) }
+            if !message.isOutgoing { Spacer(minLength: 44) }
         }
         .frame(maxWidth: .infinity, alignment: message.isOutgoing ? .trailing : .leading)
+        .padding(.bottom, nextIsSameSender ? 0 : 2)
+    }
+}
+
+// MARK: - Удалённое сообщение в ленте
+
+struct DeletedMessageRow: View {
+    @EnvironmentObject private var settings: SkySettings
+
+    let item: SkyDeletedMessage
+
+    private var palette: SkyPalette { settings.palette }
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            if item.isOutgoing { Spacer(minLength: 44) }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.text)
+                    .font(.system(size: settings.largeText ? 17 : 15.5, weight: .regular))
+                    .foregroundColor(palette.secondaryText)
+                    .textSelection(.enabled)
+
+                HStack(spacing: 4) {
+                    Image(systemName: "trash.fill")
+                        .font(.system(size: 9.5, weight: .semibold))
+                    Text("Удалено")
+                        .font(.system(size: 11.5, weight: .semibold))
+                    Text("· \(SkyFormat.deletedStamp(item.deletedAt))")
+                        .font(.system(size: 10.5, weight: .regular))
+                    Spacer(minLength: 6)
+                    Text(SkyFormat.time(item.date))
+                        .font(.system(size: 10.5, weight: .regular))
+                }
+                .foregroundColor(palette.danger.opacity(0.9))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill((item.isOutgoing ? palette.outgoingBubble : palette.incomingBubble).opacity(palette.isLight ? 0.6 : 0.55))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(palette.danger.opacity(0.45), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+            )
+
+            if !item.isOutgoing { Spacer(minLength: 44) }
+        }
+        .frame(maxWidth: .infinity, alignment: item.isOutgoing ? .trailing : .leading)
     }
 }
 
@@ -566,7 +809,11 @@ struct MessageContentView: View {
 
 struct PhotoView: View {
     @EnvironmentObject private var service: TelegramService
+    @EnvironmentObject private var settings: SkySettings
+
     let photo: Photo
+
+    private var palette: SkyPalette { settings.palette }
 
     private var bestSize: PhotoSize? {
         let usable = photo.sizes.filter { $0.photo.id != 0 }
@@ -587,23 +834,23 @@ struct PhotoView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(maxWidth: 240, maxHeight: 280)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             } else {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color.black.opacity(0.18))
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(palette.fieldBackground)
                     if best != nil {
                         VStack(spacing: 6) {
                             ProgressView()
-                                .tint(.white)
+                                .tint(palette.secondaryText)
                             Text("Фото")
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(.white.opacity(0.75))
+                                .foregroundColor(palette.secondaryText)
                         }
                     } else {
                         Image(systemName: "photo")
-                            .font(.system(size: 26, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.7))
+                            .font(.system(size: 26, weight: .regular))
+                            .foregroundColor(palette.secondaryText)
                     }
                 }
                 .frame(width: 220, height: 150)
@@ -617,7 +864,7 @@ struct PhotoView: View {
     }
 }
 
-// MARK: - Профиль чата / создателя
+// MARK: - Профиль чата / создателя в стиле Telegram
 
 struct ChatProfileSheet: View {
     let chatId: Int64
@@ -625,6 +872,8 @@ struct ChatProfileSheet: View {
     @EnvironmentObject private var service: TelegramService
     @EnvironmentObject private var settings: SkySettings
     @Environment(\.dismiss) private var dismiss
+
+    private var palette: SkyPalette { settings.palette }
 
     private var chat: SkyChat? { service.chat(for: chatId) }
 
@@ -653,28 +902,22 @@ struct ChatProfileSheet: View {
 
     var body: some View {
         ZStack {
-            SkyBackground()
+            palette.groupedBackground.ignoresSafeArea()
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: 16) {
                     HStack {
-                        Text("Профиль")
-                            .font(.system(size: 20, weight: .heavy, design: .rounded))
-                            .foregroundColor(.white)
                         Spacer()
-                        Button {
+                        Button("Готово") {
                             dismiss()
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 14, weight: .heavy))
-                                .foregroundColor(.white)
-                                .frame(width: 36, height: 36)
-                                .background(Circle().fill(Color.white.opacity(0.14)))
                         }
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(palette.accent)
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Закрыть")
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
 
-                    profileCard
+                    profileBlock
 
                     if let user, !user.phoneNumber.isEmpty {
                         infoCard(rows: [
@@ -692,9 +935,8 @@ struct ChatProfileSheet: View {
                         creatorCard
                     }
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 14)
-                .padding(.bottom, 24)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 28)
             }
         }
         .task {
@@ -704,35 +946,41 @@ struct ChatProfileSheet: View {
         }
     }
 
-    private var profileCard: some View {
-        VStack(spacing: 12) {
+    private var profileBlock: some View {
+        VStack(spacing: 8) {
             ZStack(alignment: .bottomTrailing) {
                 AvatarView(fileId: user?.photoFileId ?? chat?.photoFileId, title: displayTitle, size: 96)
                 if isCreator {
-                    VerifiedBadge(size: 27)
-                        .offset(x: 4, y: 4)
+                    VerifiedBadge(size: 26)
+                        .offset(x: 3, y: 3)
                 }
             }
+            .padding(.bottom, 4)
+
             Text(displayTitle)
-                .font(.system(size: 22, weight: .heavy, design: .rounded))
-                .foregroundColor(.white)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundColor(palette.text)
                 .multilineTextAlignment(.center)
+
             if let username = user?.username {
                 Text("@\(username)")
-                    .font(.system(size: 14.5, weight: .bold, design: .rounded))
-                    .foregroundColor(Color(hex: "#BFD2FF"))
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundColor(palette.accent)
             }
+
             Text(isCreator ? "Создатель SkyGram" : subtitle)
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundColor(.white.opacity(0.62))
+                .font(.system(size: 13, weight: .regular))
+                .foregroundColor(palette.secondaryText)
+
             if isCreator {
                 CreatorPill()
+                    .padding(.top, 2)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
+        .padding(.vertical, 18)
         .padding(.horizontal, 16)
-        .glassCard(radius: 26)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.cellBackground))
     }
 
     private var creatorCard: some View {
@@ -740,36 +988,43 @@ struct ChatProfileSheet: View {
             HStack(spacing: 7) {
                 VerifiedBadge(size: 18)
                 Text("Создатель SkyGram")
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(palette.text)
             }
             Text("@pachadurovtg — автор и идейный вдохновитель SkyGram. Синий значок и плашка «Создатель SkyGram» — фирменные элементы SkyGram; они не являются официальной верификацией Telegram.")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(.white.opacity(0.72))
+                .font(.system(size: 13, weight: .regular))
+                .foregroundColor(palette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(radius: 22)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.cellBackground))
     }
 
     private func infoCard(rows: [(String, String)]) -> some View {
-        VStack(spacing: 10) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 HStack {
                     Text(row.0)
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.62))
+                        .font(.system(size: 15, weight: .regular))
+                        .foregroundColor(palette.text)
                     Spacer()
                     Text(row.1)
-                        .font(.system(size: 14.5, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
+                        .font(.system(size: 15, weight: .regular))
+                        .foregroundColor(palette.secondaryText)
                         .textSelection(.enabled)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                if index < rows.count - 1 {
+                    Rectangle()
+                        .fill(palette.separator)
+                        .frame(height: 0.5)
+                        .padding(.leading, 16)
                 }
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity)
-        .glassCard(radius: 22)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.cellBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
