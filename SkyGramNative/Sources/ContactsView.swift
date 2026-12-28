@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Контакты в стиле Telegram: создатель SkyGram + личные чаты из TDLib
+// MARK: - Контакты в оригинальном стиле Telegram: создатель SkyGram + личные чаты из TDLib
 
 struct ContactsView: View {
     @EnvironmentObject private var service: TelegramService
@@ -9,11 +9,25 @@ struct ContactsView: View {
     let onOpen: (Int64) -> Void
     let onOpenCreator: () -> Void
 
+    @State private var query = ""
+
     private var palette: SkyPalette { settings.palette }
 
+    private var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private var personalChats: [SkyChat] {
-        service.chats.filter { chat in
+        let all = service.chats.filter { chat in
             if case .personal = chat.kind { return true }
+            return false
+        }
+        let needle = trimmedQuery.lowercased()
+        guard !needle.isEmpty else { return all }
+        let clean = needle.replacingOccurrences(of: "@", with: "")
+        return all.filter { chat in
+            if chat.title.lowercased().contains(needle) { return true }
+            if let username = service.username(for: chat)?.lowercased(), username.contains(clean) { return true }
             return false
         }
     }
@@ -25,24 +39,10 @@ struct ContactsView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     topBar
+                    searchField
                     creatorRow
                     separator(inset: 82)
-
-                    HStack {
-                        Text("Личные чаты")
-                            .font(.system(size: 13, weight: .regular))
-                            .foregroundColor(palette.secondaryText)
-                            .textCase(.uppercase)
-                        Spacer()
-                        if !personalChats.isEmpty {
-                            Text("\(personalChats.count)")
-                                .font(.system(size: 13, weight: .regular))
-                                .foregroundColor(palette.secondaryText)
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 16)
-                    .padding(.bottom, 6)
+                    sectionTitle
 
                     if personalChats.isEmpty {
                         emptyState
@@ -57,32 +57,77 @@ struct ContactsView: View {
                         }
                     }
                 }
-                .padding(.bottom, 112)
+                .padding(.bottom, 26)
             }
             .refreshable {
                 service.refreshChats()
             }
+            .scrollDismissesKeyboard(.interactively)
         }
     }
 
     private var topBar: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Контакты")
-                    .font(.system(size: 32, weight: .bold))
-                    .foregroundColor(palette.text)
-                Text("люди, с которыми вы общаетесь")
-                    .font(.system(size: 12, weight: .regular))
-                    .foregroundColor(palette.secondaryText)
-            }
+        HStack(alignment: .firstTextBaseline) {
+            Text("Контакты")
+                .font(.system(size: 34, weight: .bold))
+                .foregroundColor(palette.text)
             Spacer(minLength: 0)
-            SkyIconButton(icon: "arrow.clockwise", label: "Обновить", size: 40) {
-                service.refreshChats()
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 15, weight: .regular))
+                .foregroundColor(palette.secondaryText)
+            TextField("Поиск", text: $query)
+                .textFieldStyle(.plain)
+                .font(.system(size: 16, weight: .regular))
+                .foregroundColor(palette.text)
+                .tint(palette.accent)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled(true)
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 16, weight: .regular))
+                        .foregroundColor(palette.secondaryText.opacity(0.8))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Очистить")
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 38)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(palette.searchFieldBackground)
+        )
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+    }
+
+    private var sectionTitle: some View {
+        HStack {
+            Text(trimmedQuery.isEmpty ? "Личные чаты" : "Найдено")
+                .font(.system(size: 13, weight: .regular))
+                .foregroundColor(palette.secondaryText)
+                .textCase(.uppercase)
+            Spacer()
+            if !personalChats.isEmpty {
+                Text("\(personalChats.count)")
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundColor(palette.secondaryText)
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, 8)
+        .padding(.top, 14)
+        .padding(.bottom, 6)
     }
 
     private func separator(inset: CGFloat) -> some View {
@@ -103,13 +148,13 @@ struct ContactsView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
                         Text("Пача")
-                            .font(.system(size: 16.5, weight: .semibold))
+                            .font(.system(size: 17, weight: .semibold))
                             .foregroundColor(palette.text)
                         VerifiedBadge(size: 14)
                         CreatorPill()
                     }
-                    Text("@pachadurovtg · автор и создатель SkyGram")
-                        .font(.system(size: 14, weight: .regular))
+                    Text("@pachadurovtg · создатель SkyGram")
+                        .font(.system(size: 14.5, weight: .regular))
                         .foregroundColor(palette.secondaryText)
                         .lineLimit(1)
                 }
@@ -129,31 +174,35 @@ struct ContactsView: View {
 
     private var emptyState: some View {
         VStack(spacing: 9) {
-            Image(systemName: "person.2")
+            Image(systemName: trimmedQuery.isEmpty ? "person.2" : "magnifyingglass")
                 .font(.system(size: 38, weight: .regular))
                 .foregroundColor(palette.secondaryText)
-            Text("Пока нет личных чатов")
+            Text(trimmedQuery.isEmpty ? "Пока нет личных чатов" : "Никого не нашли")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundColor(palette.text)
-            Text("Здесь появляются люди, с которыми у вас есть личная переписка в Telegram. Начните чат через поиск по @username — например, с @pachadurovtg.")
+            Text(trimmedQuery.isEmpty
+                 ? "Здесь появляются люди, с которыми у вас есть личная переписка в Telegram. Начните чат через поиск по @username — например, с @pachadurovtg."
+                 : "Попробуйте изменить имя или @username. Найти нового собеседника можно через поиск (лупа в шапке вкладки «Чаты»).")
                 .font(.system(size: 14, weight: .regular))
                 .foregroundColor(palette.secondaryText)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(action: onOpenCreator) {
-                Text("Открыть чат с создателем")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 18)
-                    .frame(height: 40)
-                    .background(Capsule().fill(palette.accent))
+            if trimmedQuery.isEmpty {
+                Button(action: onOpenCreator) {
+                    Text("Открыть чат с создателем")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 18)
+                        .frame(height: 40)
+                        .background(Capsule().fill(palette.accent))
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 6)
             }
-            .buttonStyle(.plain)
-            .padding(.top, 6)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 28)
-        .padding(.top, 50)
+        .padding(.top, 46)
     }
 }
 
@@ -191,11 +240,11 @@ struct PersonRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                AvatarView(fileId: chat.photoFileId, title: title, size: 50)
+                AvatarView(fileId: chat.photoFileId, title: title, size: 52)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
                         Text(title)
-                            .font(.system(size: 16.5, weight: .semibold))
+                            .font(.system(size: 17, weight: .semibold))
                             .foregroundColor(palette.text)
                             .lineLimit(1)
                         if service.isCreator(chat: chat) {
@@ -203,7 +252,7 @@ struct PersonRow: View {
                         }
                     }
                     Text(subtitle)
-                        .font(.system(size: 14, weight: .regular))
+                        .font(.system(size: 14.5, weight: .regular))
                         .foregroundColor(service.isCreator(chat: chat) ? palette.accent : palette.secondaryText)
                         .lineLimit(1)
                 }

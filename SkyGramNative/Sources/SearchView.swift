@@ -52,14 +52,10 @@ struct SearchView: View {
 
     var body: some View {
         ZStack {
-            palette.listBackground.ignoresSafeArea()
+            palette.groupedBackground.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                header
-                searchField
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                    .padding(.bottom, 10)
+                searchBar
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
@@ -137,14 +133,11 @@ struct SearchView: View {
         }
     }
 
-    // MARK: Шапка и поле
+    // MARK: Поисковая строка как в Telegram
 
-    private var header: some View {
+    private var searchBar: some View {
         HStack(spacing: 10) {
-            Text("Поиск")
-                .font(.system(size: 32, weight: .bold))
-                .foregroundColor(palette.text)
-            Spacer(minLength: 0)
+            searchField
             Button("Отмена") {
                 dismiss()
             }
@@ -155,7 +148,7 @@ struct SearchView: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.bottom, 10)
     }
 
     private var searchField: some View {
@@ -193,8 +186,8 @@ struct SearchView: View {
                 .accessibilityLabel("Очистить")
             }
         }
-        .padding(.horizontal, 11)
-        .frame(height: 40)
+        .padding(.horizontal, 10)
+        .frame(height: 38)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(palette.searchFieldBackground)

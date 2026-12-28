@@ -94,17 +94,16 @@ struct MainTabsView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ZStack(alignment: .bottom) {
+            ZStack {
                 settings.palette.listBackground.ignoresSafeArea()
                 tabContent
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if path.isEmpty {
                     SkyTabBar(
                         selected: $tab,
                         unread: service.totalUnread,
-                        onSelect: { tab = $0 },
-                        onSearch: { showSearch = true },
-                        onMusic: { showMusic = true }
+                        onSelect: { tab = $0 }
                     )
                 }
             }
@@ -138,7 +137,12 @@ struct MainTabsView: View {
     private var tabContent: some View {
         switch tab {
         case .chats:
-            ChatsView(onOpen: openChat, onOpenCreator: openCreator)
+            ChatsView(
+                onOpen: openChat,
+                onOpenCreator: openCreator,
+                onSearch: { showSearch = true },
+                onMusic: { showMusic = true }
+            )
         case .calls:
             CallsView()
         case .contacts:

@@ -8,6 +8,8 @@ struct ChatsView: View {
 
     let onOpen: (Int64) -> Void
     let onOpenCreator: () -> Void
+    let onSearch: () -> Void
+    let onMusic: () -> Void
 
     private var palette: SkyPalette { settings.palette }
 
@@ -42,7 +44,7 @@ struct ChatsView: View {
                         }
                     }
                 }
-                .padding(.bottom, 112)
+                .padding(.bottom, 26)
             }
             .refreshable {
                 service.refreshChats()
@@ -61,28 +63,43 @@ struct ChatsView: View {
     // MARK: Шапка
 
     private var topBar: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Чаты")
-                    .font(.system(size: 32, weight: .bold))
+                    .font(.system(size: 34, weight: .bold))
                     .foregroundColor(palette.text)
                 HStack(spacing: 5) {
                     Circle()
                         .fill(statusColor)
                         .frame(width: 7, height: 7)
                     Text("СкайГрам · \(service.connection.label)")
-                        .font(.system(size: 12, weight: .regular))
+                        .font(.system(size: 12.5, weight: .regular))
                         .foregroundColor(palette.secondaryText)
                 }
             }
             Spacer(minLength: 0)
-            SkyIconButton(icon: "arrow.clockwise", label: "Обновить чаты", size: 40) {
-                service.refreshChats()
+            Button(action: onMusic) {
+                Image(systemName: "music.note")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundColor(palette.accent)
+                    .frame(width: 38, height: 38)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Музыка SkyGram")
+            Button(action: onSearch) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundColor(palette.accent)
+                    .frame(width: 38, height: 38)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Поиск")
         }
         .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, 8)
+        .padding(.top, 4)
+        .padding(.bottom, 6)
     }
 
     // MARK: Создатель SkyGram (как закреплённый чат)
@@ -197,7 +214,7 @@ struct ChatRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
                         Text(chat.title)
-                            .font(.system(size: 16.5, weight: .semibold))
+                            .font(.system(size: 17, weight: .semibold))
                             .foregroundColor(palette.text)
                             .lineLimit(1)
                         if service.isCreator(chat: chat) {
@@ -217,7 +234,7 @@ struct ChatRow: View {
 
                     HStack(alignment: .top, spacing: 6) {
                         Text(previewText)
-                            .font(.system(size: 14.5, weight: .regular))
+                            .font(.system(size: 15, weight: .regular))
                             .foregroundColor(palette.secondaryText)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)

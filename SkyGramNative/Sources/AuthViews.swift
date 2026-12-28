@@ -58,15 +58,16 @@ struct AuthFlowView: View {
 
     private var header: some View {
         VStack(spacing: 8) {
-            BrandMark(size: 76)
+            BrandMark(size: 84)
             Text("СкайГрам")
-                .font(.system(size: 30, weight: .bold))
+                .font(.system(size: 28, weight: .bold))
                 .foregroundColor(palette.text)
             Text("нативный клиент Telegram")
                 .font(.system(size: 14, weight: .regular))
                 .foregroundColor(palette.secondaryText)
         }
-        .padding(.top, 4)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
     }
 
     private var footer: some View {
@@ -360,25 +361,23 @@ struct AuthFlowView: View {
     // MARK: - Компоненты
 
     private func card<Content: View>(title: String, subtitle: String?, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 13) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.system(size: 21, weight: .semibold))
+                .font(.system(size: 24, weight: .bold))
                 .foregroundColor(palette.text)
-                .frame(maxWidth: .infinity, alignment: .center)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
-                    .font(.system(size: 14, weight: .regular))
+                    .font(.system(size: 14.5, weight: .regular))
                     .foregroundColor(palette.secondaryText)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, alignment: .center)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
             content()
         }
-        .padding(18)
+        .padding(.top, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(palette.cellBackground))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(palette.separator, lineWidth: 0.5))
     }
 
     private func glassField(
@@ -407,7 +406,6 @@ struct AuthFlowView: View {
         .padding(.horizontal, 14)
         .frame(height: 50)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(palette.fieldBackground))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.separator, lineWidth: 0.5))
     }
 
     private func primaryButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
@@ -426,7 +424,7 @@ struct AuthFlowView: View {
             .foregroundColor(.white)
             .frame(maxWidth: .infinity)
             .frame(height: 50)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.accent))
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(palette.accent))
             .opacity(service.isBusy ? 0.6 : 1)
         }
         .buttonStyle(.plain)

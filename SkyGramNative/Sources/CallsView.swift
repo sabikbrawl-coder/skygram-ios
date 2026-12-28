@@ -1,28 +1,28 @@
 import SwiftUI
 
-// MARK: - Звонки: честный экран-заглушка в стиле Telegram + список возможностей нативной сборки
+// MARK: - Звонки: экран в оригинальном стиле Telegram + честный список возможностей сборки
 
 struct CallsView: View {
     @EnvironmentObject private var settings: SkySettings
 
     private var palette: SkyPalette { settings.palette }
 
-    private let working: [(String, String)] = [
-        ("Вход через MTProto", "Телефон, код, облачный пароль (2FA) и регистрация — напрямую через TDLib, без экрана с API-ключами"),
-        ("Чаты и история", "Список чатов, история сообщений, отметка о прочтении, отправка текста"),
-        ("Удалённые сообщения", "Просмотр удалённых сообщений в ленте чата с пометкой «Удалено» и отдельный архив"),
-        ("Текст и фото", "Отправка и приём текста, просмотр фото и превью вложений"),
-        ("Поиск @username", "Локальный фильтр чатов и глобальный поиск через TDLib"),
-        ("Оформление как в Telegram", "Темы Ночь / День / Чёрная, крупный текст, интерфейс в стиле оригинала"),
-        ("Музыка и брендинг", "Плеер «Избранное» и фирменный значок создателя SkyGram")
+    private let working: [(icon: String, colorHex: String, title: String, subtitle: String)] = [
+        ("person.crop.circle.fill", "#2AABEE", "Вход через MTProto", "Телефон, код, облачный пароль (2FA) и регистрация — напрямую через TDLib, без экрана с API-ключами"),
+        ("message.fill", "#34C759", "Чаты и история", "Список чатов, история сообщений, отметка о прочтении, отправка текста"),
+        ("eye.slash.fill", "#FF3B30", "Удалённые сообщения", "Просмотр удалённых сообщений в ленте чата с пометкой «Удалено» и отдельный архив"),
+        ("photo.fill", "#FF9500", "Текст и фото", "Отправка и приём текста, просмотр фото и превью вложений"),
+        ("magnifyingglass", "#AF52DE", "Поиск @username", "Локальный фильтр чатов и глобальный поиск через TDLib"),
+        ("moon.fill", "#5856D6", "Оформление как в Telegram", "Темы Ночь / День / Чёрная, крупный текст, интерфейс в стиле оригинала"),
+        ("music.note", "#FF2D55", "Музыка и брендинг", "Плеер «Избранное» и фирменный значок создателя SkyGram")
     ]
 
-    private let planned: [String] = [
-        "Аудио- и видеозвонки Telegram",
-        "Отправка фото, файлов и голосовых",
-        "Реакции, ответы, пересылка и закрепление",
-        "Истории, каналы с подпиской и секретные чаты",
-        "Push-уведомления и фоновая доставка"
+    private let planned: [(icon: String, title: String)] = [
+        ("phone.fill", "Аудио- и видеозвонки Telegram"),
+        ("paperclip", "Отправка фото, файлов и голосовых"),
+        ("arrowshape.turn.up.left.fill", "Реакции, ответы, пересылка и закрепление"),
+        ("circle.dashed", "Истории, каналы с подпиской и секретные чаты"),
+        ("bell.badge.fill", "Push-уведомления и фоновая доставка")
     ]
 
     var body: some View {
@@ -32,53 +32,59 @@ struct CallsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     topBar
-                    heroCard
+                    emptyState
                     workingSection
                     plannedSection
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 6)
-                .padding(.bottom, 118)
+                .padding(.top, 4)
+                .padding(.bottom, 26)
             }
         }
     }
+
+    // MARK: Шапка
 
     private var topBar: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .firstTextBaseline) {
             Text("Звонки")
-                .font(.system(size: 32, weight: .bold))
+                .font(.system(size: 34, weight: .bold))
                 .foregroundColor(palette.text)
-            Text("нативный SkyGram · TDLib 1.8.71")
-                .font(.system(size: 12, weight: .regular))
-                .foregroundColor(palette.secondaryText)
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var heroCard: some View {
-        VStack(spacing: 12) {
+    // MARK: Пустое состояние как в Telegram
+
+    private var emptyState: some View {
+        VStack(spacing: 10) {
             ZStack {
                 Circle()
-                    .fill(palette.accent.opacity(palette.isLight ? 0.12 : 0.18))
-                    .frame(width: 84, height: 84)
+                    .fill(palette.accent.opacity(palette.isLight ? 0.10 : 0.16))
+                    .frame(width: 88, height: 88)
                 Image(systemName: "phone.down.fill")
-                    .font(.system(size: 30, weight: .semibold))
+                    .font(.system(size: 32, weight: .semibold))
                     .foregroundColor(palette.accent)
             }
-            Text("Звонки пока не поддерживаются")
-                .font(.system(size: 19, weight: .semibold))
+            .padding(.bottom, 2)
+
+            Text("Нет звонков")
+                .font(.system(size: 22, weight: .semibold))
                 .foregroundColor(palette.text)
-                .multilineTextAlignment(.center)
-            Text("В этой нативной сборке SkyGram нет аудио- и видеозвонков Telegram: мы не добавляли непроверенный код звонков и не имитируем их. Для звонков пользуйтесь официальным Telegram, а для переписки — SkyGram.")
+
+            Text("SkyGram Native пока не поддерживает аудио- и видеозвонки Telegram — здесь честная заглушка. Для звонков пользуйтесь официальным Telegram, а для переписки — SkyGram.")
                 .font(.system(size: 14, weight: .regular))
                 .foregroundColor(palette.secondaryText)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(20)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.cellBackground))
+        .padding(.horizontal, 18)
+        .padding(.top, 22)
+        .padding(.bottom, 6)
     }
+
+    // MARK: Что работает
 
     private var workingSection: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -89,16 +95,13 @@ struct CallsView: View {
 
             VStack(spacing: 0) {
                 ForEach(Array(working.enumerated()), id: \.offset) { index, item in
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 17, weight: .regular))
-                            .foregroundColor(palette.success)
-                            .padding(.top, 1)
+                    HStack(alignment: .top, spacing: 12) {
+                        iconBox(item.icon, tint: Color(hex: item.colorHex))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(item.0)
-                                .font(.system(size: 15.5, weight: .semibold))
+                            Text(item.title)
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundColor(palette.text)
-                            Text(item.1)
+                            Text(item.subtitle)
                                 .font(.system(size: 13.5, weight: .regular))
                                 .foregroundColor(palette.secondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -112,7 +115,7 @@ struct CallsView: View {
                         Rectangle()
                             .fill(palette.separator)
                             .frame(height: 0.5)
-                            .padding(.leading, 43)
+                            .padding(.leading, 57)
                     }
                 }
             }
@@ -120,6 +123,8 @@ struct CallsView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
+
+    // MARK: Чего ещё нет
 
     private var plannedSection: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -130,30 +135,35 @@ struct CallsView: View {
 
             VStack(spacing: 0) {
                 ForEach(Array(planned.enumerated()), id: \.offset) { index, item in
-                    HStack(alignment: .top, spacing: 10) {
-                        Circle()
-                            .fill(palette.secondaryText.opacity(0.7))
-                            .frame(width: 5, height: 5)
-                            .padding(.top, 7)
-                        Text(item)
-                            .font(.system(size: 15, weight: .regular))
+                    HStack(alignment: .center, spacing: 12) {
+                        iconBox(item.icon, tint: palette.secondaryText.opacity(0.75))
+                        Text(item.title)
+                            .font(.system(size: 15.5, weight: .regular))
                             .foregroundColor(palette.text)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 11)
+                    .padding(.vertical, 10)
 
                     if index < planned.count - 1 {
                         Rectangle()
                             .fill(palette.separator)
                             .frame(height: 0.5)
-                            .padding(.leading, 31)
+                            .padding(.leading, 57)
                     }
                 }
             }
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.cellBackground))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
+    }
+
+    private func iconBox(_ icon: String, tint: Color) -> some View {
+        Image(systemName: icon)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundColor(.white)
+            .frame(width: 29, height: 29)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint))
     }
 }

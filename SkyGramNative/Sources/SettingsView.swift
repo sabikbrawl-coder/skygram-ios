@@ -18,8 +18,8 @@ struct SettingsView: View {
     private var deletedTotal: Int { service.deletedCount() }
 
     private var versionText: String {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.2"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "3"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.3"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "4"
         return "\(version) (\(build))"
     }
 
@@ -52,8 +52,8 @@ struct SettingsView: View {
                         .padding(.top, 2)
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 6)
-                .padding(.bottom, 118)
+                .padding(.top, 4)
+                .padding(.bottom, 26)
             }
         }
         .sheet(isPresented: $showDeletedArchive) {
@@ -99,23 +99,20 @@ struct SettingsView: View {
     // MARK: Шапка
 
     private var topBar: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Настройки")
-                    .font(.system(size: 32, weight: .bold))
-                    .foregroundColor(palette.text)
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(statusColor)
-                        .frame(width: 7, height: 7)
-                    Text("TDLib · \(service.connection.label)")
-                        .font(.system(size: 12, weight: .regular))
-                        .foregroundColor(palette.secondaryText)
-                }
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Настройки")
+                .font(.system(size: 34, weight: .bold))
+                .foregroundColor(palette.text)
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(statusColor)
+                    .frame(width: 7, height: 7)
+                Text("TDLib · \(service.connection.label)")
+                    .font(.system(size: 12.5, weight: .regular))
+                    .foregroundColor(palette.secondaryText)
             }
-            Spacer(minLength: 0)
-            BrandMark(size: 36)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Профиль
@@ -158,9 +155,12 @@ struct SettingsView: View {
 
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Тема")
-                        .font(.system(size: 16, weight: .regular))
-                        .foregroundColor(palette.text)
+                    HStack(spacing: 12) {
+                        iconBox("moon.fill", tint: Color(hex: "#5856D6"))
+                        Text("Тема")
+                            .font(.system(size: 16, weight: .regular))
+                            .foregroundColor(palette.text)
+                    }
                     HStack(spacing: 10) {
                         ForEach(SkyThemePreset.allCases) { preset in
                             Button {
@@ -206,15 +206,18 @@ struct SettingsView: View {
                             .accessibilityLabel("Тема \(preset.title)")
                         }
                     }
+                    .padding(.leading, 41)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
 
-                divider
+                iconDivider
 
                 toggleRow(
                     "Крупный текст сообщений",
                     subtitle: "18 pt вместо 16,5 pt в пузырях чата",
+                    icon: "textformat.size",
+                    tint: Color(hex: "#007AFF"),
                     isOn: $settings.largeText
                 )
             }
@@ -233,19 +236,18 @@ struct SettingsView: View {
                 toggleRow(
                     "Показывать удалённые в чатах",
                     subtitle: "Сообщения, удалённые после загрузки в SkyGram, остаются в ленте с пометкой «Удалено»",
+                    icon: "eye.slash.fill",
+                    tint: Color(hex: "#FF3B30"),
                     isOn: $settings.ghostMode
                 )
 
-                divider
+                iconDivider
 
                 Button {
                     showDeletedArchive = true
                 } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "eye.slash")
-                            .font(.system(size: 16, weight: .regular))
-                            .foregroundColor(palette.accent)
-                            .frame(width: 24)
+                    HStack(spacing: 12) {
+                        iconBox("tray.full.fill", tint: Color(hex: "#FF9500"))
                         Text("Архив удалённых")
                             .font(.system(size: 16, weight: .regular))
                             .foregroundColor(palette.text)
@@ -266,11 +268,12 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
 
                 if deletedTotal > 0 {
-                    divider
+                    iconDivider
                     Button {
                         showClearArchiveDialog = true
                     } label: {
-                        HStack {
+                        HStack(spacing: 12) {
+                            iconBox("trash.fill", tint: Color(hex: "#FF3B30"))
                             Text("Очистить архив удалённых")
                                 .font(.system(size: 16, weight: .regular))
                                 .foregroundColor(palette.danger)
@@ -458,6 +461,21 @@ struct SettingsView: View {
             .padding(.leading, 16)
     }
 
+    private var iconDivider: some View {
+        Rectangle()
+            .fill(palette.separator)
+            .frame(height: 0.5)
+            .padding(.leading, 57)
+    }
+
+    private func iconBox(_ icon: String, tint: Color) -> some View {
+        Image(systemName: icon)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundColor(.white)
+            .frame(width: 29, height: 29)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint))
+    }
+
     private func sectionHeader(_ title: String) -> some View {
         Text(title.uppercased())
             .font(.system(size: 13, weight: .regular))
@@ -465,17 +483,20 @@ struct SettingsView: View {
             .padding(.horizontal, 16)
     }
 
-    private func toggleRow(_ title: String, subtitle: String?, isOn: Binding<Bool>) -> some View {
+    private func toggleRow(_ title: String, subtitle: String?, icon: String, tint: Color, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 16, weight: .regular))
-                    .foregroundColor(palette.text)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 12.5, weight: .regular))
-                        .foregroundColor(palette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: 12) {
+                iconBox(icon, tint: tint)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 16, weight: .regular))
+                        .foregroundColor(palette.text)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 12.5, weight: .regular))
+                            .foregroundColor(palette.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
         }
