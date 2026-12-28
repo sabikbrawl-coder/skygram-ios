@@ -106,9 +106,24 @@ struct AuthFlowView: View {
 
     private var credentialsCard: some View {
         card(
-            title: "Подключение к Telegram",
-            subtitle: "SkyGram — неофициальный нативный клиент. Для входа нужны собственные API ID и API hash: получите их бесплатно на my.telegram.org в разделе «API development tools» и вставьте сюда. Ключи хранятся только в Keychain этого iPhone."
+            title: "Резервное подключение",
+            subtitle: "Обычно этот экран не появляется: SkyGram входит сразу по номеру телефона. Он открылся, потому что встроенные ключи Telegram сейчас не сработали. Попробуйте их ещё раз или вставьте собственные api_id и api_hash с my.telegram.org (раздел «API development tools») — они сохранятся в Keychain."
         ) {
+            glassField("api_id (например, 1234567)", text: $apiIdField, field: .apiId, keyboard: .numberPad)
+            glassField("api_hash (32 символа)", text: $apiHashField, field: .apiHash)
+            primaryButton("Продолжить", icon: "arrow.right") {
+                submitCredentials()
+            }
+            Button {
+                localError = nil
+                service.useBuiltInCredentials()
+            } label: {
+                Text("Попробовать встроенные ключи")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundColor(settings.accent.color)
+            }
+            .buttonStyle(.plain)
+            .disabled(service.isBusy)
             Link(destination: URL(string: "https://my.telegram.org/apps")!) {
                 HStack(spacing: 7) {
                     Image(systemName: "safari.fill")
@@ -125,11 +140,6 @@ struct AuthFlowView: View {
                 .frame(maxWidth: .infinity)
                 .background(Capsule().fill(Color.white.opacity(0.10)))
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
-            }
-            glassField("api_id (например, 1234567)", text: $apiIdField, field: .apiId, keyboard: .numberPad)
-            glassField("api_hash (32 символа)", text: $apiHashField, field: .apiHash)
-            primaryButton("Продолжить", icon: "arrow.right") {
-                submitCredentials()
             }
         }
     }

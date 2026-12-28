@@ -401,7 +401,7 @@ struct SettingsView: View {
             aboutRow("Движок", "TDLib 1.8.71 (Swiftgram/TDLibKit) — официальная библиотека Telegram, MTProto напрямую с iPhone")
             aboutRow("Интерфейс", "нативный SwiftUI, без WebView и Telegram Web")
             aboutRow("Версия", versionText)
-            aboutRow("API-ключи", "ваши собственные api_id и api_hash с my.telegram.org, хранятся в Keychain")
+            aboutRow("API-ключи", "встроенные ключи Telegram Desktop (2040): вход сразу по номеру, коду и облачному паролю; свои ключи — только как резерв")
             aboutRow("Данные", "база TDLib и медиафайлы — в контейнере приложения на этом устройстве")
         }
         .padding(16)

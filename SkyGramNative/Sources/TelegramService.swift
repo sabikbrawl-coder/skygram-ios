@@ -49,6 +49,10 @@ final class TelegramService: ObservableObject {
 
     private let creatorUsername = "pachadurovtg"
 
+    /// Встроенные ключи Telegram Desktop (публичные константы open-source tdesktop / tdl).
+    /// Благодаря им вход выглядит как в обычном клиенте: номер → код → облачный пароль.
+    private let builtInCredentials = SkyCredentials(apiId: 2040, apiHash: "b18441a1ff607e10a989891a5462e627")
+
     private let apiIdKey = "skygram.apiId"
     private let apiHashKey = "skygram.apiHash"
     private let databaseKeyKey = "skygram.databaseKey"
@@ -91,14 +95,14 @@ final class TelegramService: ObservableObject {
 
     // MARK: - Учётные данные API
 
-    private func loadCredentials() -> SkyCredentials? {
-        guard let idString = KeychainStore.string(apiIdKey),
-              let apiId = Int(idString), apiId > 0,
-              let hash = KeychainStore.string(apiHashKey),
-              hash.count >= 16 else {
-            return nil
+    private func loadCredentials() -> SkyCredentials {
+        if let idString = KeychainStore.string(apiIdKey),
+           let apiId = Int(idString), apiId > 0,
+           let hash = KeychainStore.string(apiHashKey),
+           hash.count >= 16 {
+            return SkyCredentials(apiId: apiId, apiHash: hash)
         }
-        return SkyCredentials(apiId: apiId, apiHash: hash)
+        return builtInCredentials
     }
 
     private func saveCredentials(_ credentials: SkyCredentials) {
@@ -107,8 +111,10 @@ final class TelegramService: ObservableObject {
     }
 
     var apiIdForDisplay: String? {
-        guard let idString = KeychainStore.string(apiIdKey), let id = Int(idString) else { return nil }
-        return String(id)
+        if let idString = KeychainStore.string(apiIdKey), let id = Int(idString) {
+            return "\(id) (свои)"
+        }
+        return "\(builtInCredentials.apiId) (встроенные)"
     }
 
     private func databaseKey() -> Data? {
@@ -132,6 +138,16 @@ final class TelegramService: ObservableObject {
         isBusy = true
         waitingForCredentials = false
         applyTdlibParameters(credentials)
+    }
+
+    /// Сброс сохранённых пользовательских ключей и повторный запуск со встроенными ключами SkyGram.
+    func useBuiltInCredentials() {
+        KeychainStore.remove(apiIdKey)
+        KeychainStore.remove(apiHashKey)
+        authError = nil
+        isBusy = true
+        waitingForCredentials = false
+        applyTdlibParameters(builtInCredentials)
     }
 
     private func applyTdlibParameters(_ credentials: SkyCredentials) {
@@ -491,15 +507,11 @@ final class TelegramService: ObservableObject {
     private func handleAuthorizationState(_ state: AuthorizationState) {
         switch state {
         case .authorizationStateWaitTdlibParameters:
-            if let credentials = loadCredentials() {
-                waitingForCredentials = false
-                isBusy = true
-                applyTdlibParameters(credentials)
-            } else {
-                waitingForCredentials = true
-                isBusy = false
-                authStage = .needsCredentials
-            }
+            // Обычный вход без экрана с ключами: сразу применяем встроенные (или ранее введённые) ключи.
+            waitingForCredentials = false
+            isBusy = true
+            authError = nil
+            applyTdlibParameters(loadCredentials())
 
         case .authorizationStateWaitPhoneNumber:
             resetAccountState()
