@@ -38,6 +38,7 @@ struct AuthFlowView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     header
+                    SkyWSControl()
                     stageContent
                     if let message = localError ?? service.authError {
                         errorBanner(message)

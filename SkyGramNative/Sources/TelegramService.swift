@@ -40,6 +40,62 @@ final class TelegramService: ObservableObject {
     // MARK: - Приватное состояние
 
     private var manager: TDLibClientManager?
+    @Published var wsEnabled = UserDefaults.standard.bool(forKey:"sky.ws")
+    @Published var wsStatus = ""
+    @Published var wsBusy = false
+    private var localWS: ProxyServer?
+
+    func setWS(_ enabled:Bool) {
+        guard let client, !wsBusy else { return }
+        wsBusy = true
+        wsStatus = "Подключение…"
+        if !enabled {
+            Task { @MainActor in
+                defer { self.wsBusy = false }
+                do {
+                    _ = try await client.disableProxy()
+                    self.localWS?.stop()
+                    self.localWS = nil
+                    self.wsEnabled = false
+                    UserDefaults.standard.set(false, forKey:"sky.ws")
+                    self.wsStatus = "Прямое соединение"
+                } catch { self.wsStatus = error.localizedDescription }
+            }
+            return
+        }
+        let prefs = UserDefaults.standard
+        let key = prefs.string(forKey:"sky.localKey") ?? CryptoHelpers.randomHex(16)
+        prefs.set(key, forKey:"sky.localKey")
+        let config = ProxyConfig(secret:key)
+        let server = ProxyServer(config:config)
+        localWS = server
+        server.onState = { [weak self, weak server] ready in
+            Task { @MainActor in
+                guard let self, let server, self.localWS === server else { return }
+                defer { self.wsBusy = false }
+                guard ready else {
+                    self.wsStatus = "Порт недоступен. Отключите прокси и повторите."
+                    return
+                }
+                do {
+                    _ = try await client.addProxy(comment:"SkyGram WS",enable:true,proxy:.init(port:config.port,server:config.host,type:.proxyTypeMtproto(.init(secret:"dd"+key))))
+                    self.wsEnabled = true
+                    prefs.set(true,forKey:"sky.ws")
+                    self.wsStatus = "Локальный прокси запущен"
+                } catch {
+                    server.stop()
+                    self.localWS = nil
+                    self.wsStatus = error.localizedDescription
+                }
+            }
+        }
+        do { try server.start() } catch {
+            localWS = nil
+            wsBusy = false
+            wsStatus = error.localizedDescription
+        }
+    }
+
     private var client: TDLibClient?
     private var started = false
     private var waitingForCredentials = false
@@ -529,6 +585,7 @@ final class TelegramService: ObservableObject {
             resetAccountState()
             authError = nil
             authStage = .waitPhone
+            if wsEnabled && localWS == nil { setWS(true) }
 
         case .authorizationStateWaitCode(let value):
             isBusy = false
@@ -569,6 +626,7 @@ final class TelegramService: ObservableObject {
             isBusy = false
             authError = nil
             authStage = .ready
+            if wsEnabled && localWS == nil { setWS(true) }
             onReady()
 
         case .authorizationStateLoggingOut:

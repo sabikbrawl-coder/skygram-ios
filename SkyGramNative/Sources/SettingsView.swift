@@ -39,6 +39,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     topBar
                     profileSection
+                    SkyWSControl()
                     appearanceSection
                     deletedSection
                     musicSection
