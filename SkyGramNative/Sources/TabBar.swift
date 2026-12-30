@@ -62,12 +62,12 @@ struct SkyTabBar: View {
                     }
                     .frame(maxWidth: active ? .infinity : 53).frame(height: 48)
                     .background(active ? Color.white.opacity(0.19) : Color.clear, in: Capsule())
-                    .foregroundColor(palette.isLight ? Color(hex:"#44375f") : Color(hex:"#c1cee4"))
+                    .foregroundColor(palette.isLight ? Color(hex:"#164E4A") : Color(hex:"#9AECDD"))
                 }.accessibilityLabel(tab.title)
             }
         }
         .padding(6)
-        .background(palette.isLight ? Color(hex:"#d1bdff") : Color(hex:"#1e252e"), in: Capsule())
+        .background(palette.isLight ? Color(hex:"#BAF6EA") : Color(hex:"#10222A"), in: Capsule())
         .shadow(color: .black.opacity(0.14), radius: 10, y: 3)
         .padding(.horizontal, 12).padding(.vertical, 4)
     }

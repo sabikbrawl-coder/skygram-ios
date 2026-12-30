@@ -50,7 +50,7 @@ enum SkyThemePreset: String, CaseIterable, Identifiable {
     var chatBackground: [Color] {
         switch self {
         case .night:
-            return [Color(hex: "#0E1621"), Color(hex: "#17212B"), Color(hex: "#1F3042")]
+            return [Color(hex: "#0B121A"), Color(hex: "#101C25"), Color(hex: "#1F3042")]
         case .day:
             return [Color(hex: "#DCE7F1"), Color(hex: "#EAF1F7"), Color(hex: "#F4F8FB")]
         case .black:
@@ -67,22 +67,22 @@ struct SkyPalette {
     // Акцент
     var accent: Color {
         switch theme {
-        case .day: return Color(hex: "#007AFF")
-        case .night, .black: return Color(hex: "#2AABEE")
+        case .day: return Color(hex: "#00766F")
+        case .night, .black: return Color(hex: "#52EBC9")
         }
     }
 
     var link: Color {
         switch theme {
-        case .day: return Color(hex: "#007AFF")
-        case .night, .black: return Color(hex: "#5EB5F7")
+        case .day: return Color(hex: "#00766F")
+        case .night, .black: return Color(hex: "#78EAD6")
         }
     }
 
     // Фоны
     var listBackground: Color {
         switch theme {
-        case .night: return Color(hex: "#17212B")
+        case .night: return Color(hex: "#101C25")
         case .black: return Color(hex: "#0F0F0F")
         case .day: return Color.white
         }
@@ -90,7 +90,7 @@ struct SkyPalette {
 
     var groupedBackground: Color {
         switch theme {
-        case .night: return Color(hex: "#0E1621")
+        case .night: return Color(hex: "#0B121A")
         case .black: return Color.black
         case .day: return Color(hex: "#EFEFF4")
         }
@@ -98,7 +98,7 @@ struct SkyPalette {
 
     var cellBackground: Color {
         switch theme {
-        case .night: return Color(hex: "#1C2733")
+        case .night: return Color(hex: "#182831")
         case .black: return Color(hex: "#1C1C1E")
         case .day: return Color.white
         }
@@ -106,7 +106,7 @@ struct SkyPalette {
 
     var barBackground: Color {
         switch theme {
-        case .night: return Color(hex: "#1C2733")
+        case .night: return Color(hex: "#182831")
         case .black: return Color(hex: "#151515")
         case .day: return Color(hex: "#F7F7F7")
         }
@@ -114,7 +114,7 @@ struct SkyPalette {
 
     var tabBarBackground: Color {
         switch theme {
-        case .night: return Color(hex: "#17212B")
+        case .night: return Color(hex: "#101C25")
         case .black: return Color(hex: "#0F0F0F")
         case .day: return Color(hex: "#F7F7F7")
         }
@@ -129,7 +129,7 @@ struct SkyPalette {
 
     var searchFieldBackground: Color {
         switch theme {
-        case .night, .black: return Color(hex: "#0E1621").opacity(0.85)
+        case .night, .black: return Color(hex: "#0B121A").opacity(0.85)
         case .day: return Color(hex: "#E9E9EE")
         }
     }
@@ -158,7 +158,7 @@ struct SkyPalette {
 
     var outgoingBubble: Color {
         switch theme {
-        case .night, .black: return Color(hex: "#2B5278")
+        case .night, .black: return Color(hex: "#155A59")
         case .day: return Color(hex: "#E1FFC7")
         }
     }
@@ -371,7 +371,7 @@ struct AvatarView: View {
     var size: CGFloat = 52
 
     private let gradients: [[Color]] = [
-        [Color(hex: "#5EB5F7"), Color(hex: "#2A7FD4")],
+        [Color(hex: "#78EAD6"), Color(hex: "#2A7FD4")],
         [Color(hex: "#FFB56B"), Color(hex: "#E8792B")],
         [Color(hex: "#7FD98A"), Color(hex: "#3FA152")],
         [Color(hex: "#C79BFF"), Color(hex: "#8B5CD6")],

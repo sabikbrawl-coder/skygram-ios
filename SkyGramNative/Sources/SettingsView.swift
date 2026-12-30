@@ -39,6 +39,13 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     topBar
                     profileSection
+                    VStack(alignment: .leading, spacing: 8) {
+                        Toggle(isOn: $service.ghostMode) {
+                            Label("Режим призрака", systemImage: "eye.slash.fill")
+                        }.tint(.teal)
+                        Text("При просмотре чатов SkyGram не отправляет отметки о прочтении. Статус в сети и действия в других клиентах остаются видимыми.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }.padding(16).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20)).padding(.horizontal,16)
                     SkyWSControl()
                     appearanceSection
                     deletedSection
@@ -398,7 +405,7 @@ struct SettingsView: View {
                 divider
                 aboutRow("Версия", versionText)
                 divider
-                aboutRow("API-ключи", "встроенные ключи Telegram Desktop (2040): вход сразу по номеру, коду и облачному паролю; свои ключи — только как резерв")
+                aboutRow("Telegram API", "Собственные ключи приложения в связке ключей iPhone")
                 divider
                 aboutRow("Удалённые", "локальный архив сообщений, удалённых после загрузки в SkyGram; просмотр в ленте чата и в архиве")
                 divider

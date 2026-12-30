@@ -65,8 +65,8 @@ struct ChatsView: View {
     private var topBar: some View {
         HStack(alignment: .center, spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Чаты")
-                    .font(.system(size: 34, weight: .bold))
+                Label("SkyGram", systemImage: "wind")
+                    .font(.system(size: 27, weight: .heavy, design: .rounded))
                     .foregroundColor(palette.text)
                 HStack(spacing: 5) {
                     Circle()
@@ -78,6 +78,13 @@ struct ChatsView: View {
                 }
             }
             Spacer(minLength: 0)
+            Button { service.ghostMode.toggle() } label: {
+                Image(systemName: service.ghostMode ? "eye.slash.fill" : "eye")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundColor(service.ghostMode ? palette.accent : palette.secondaryText)
+                    .frame(width: 38, height: 42)
+            }.accessibilityLabel("Режим призрака")
+             .accessibilityValue(service.ghostMode ? "Включён" : "Выключен")
             Button(action: onMusic) {
                 Image(systemName: "music.note")
                     .font(.system(size: 20, weight: .semibold))
