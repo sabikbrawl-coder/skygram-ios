@@ -98,7 +98,6 @@ final class TelegramService: ObservableObject {
 
     private var client: TDLibClient?
     private var started = false
-    private var waitingForCredentials = false
 
     private var chatItems: [Int64: SkyChat] = [:]
     private var rawChats: [Int64: Chat] = [:]
@@ -111,8 +110,6 @@ final class TelegramService: ObservableObject {
         didSet { UserDefaults.standard.set(ghostMode, forKey:"sky.ghost") }
     }
 
-    private let apiIdKey = "skygram.apiId"
-    private let apiHashKey = "skygram.apiHash"
     private let databaseKeyKey = "skygram.databaseKey"
 
     init() {
@@ -158,25 +155,17 @@ final class TelegramService: ObservableObject {
     // MARK: - Учётные данные API
 
     private func loadCredentials() -> SkyCredentials? {
-        if let idString = KeychainStore.string(apiIdKey),
-           let apiId = Int(idString), apiId > 0,
-           let hash = KeychainStore.string(apiHashKey),
-           hash.count >= 16 {
-            return SkyCredentials(apiId: apiId, apiHash: hash)
-        }
-        return nil
+        guard let url = Bundle.main.url(forResource: "SkyConfig", withExtension: "json"),
+              let bytes = try? Data(contentsOf: url),
+              let config = try? JSONDecoder().decode(AppConfig.self, from: bytes),
+              config.api_id > 0, config.api_hash.count == 32,
+              config.api_hash.allSatisfy({ $0.isHexDigit }) else { return nil }
+        return SkyCredentials(apiId: config.api_id, apiHash: config.api_hash)
     }
 
-    private func saveCredentials(_ credentials: SkyCredentials) {
-        KeychainStore.setString(String(credentials.apiId), for: apiIdKey)
-        KeychainStore.setString(credentials.apiHash, for: apiHashKey)
-    }
-
-    var apiIdForDisplay: String? {
-        if let idString = KeychainStore.string(apiIdKey), let id = Int(idString) {
-            return "\(id) (свои)"
-        }
-        return nil
+    private struct AppConfig: Decodable {
+        let api_id: Int
+        let api_hash: String
     }
 
     private func databaseKey() -> Data? {
@@ -190,27 +179,6 @@ final class TelegramService: ObservableObject {
         KeychainStore.setData(data, for: databaseKeyKey)
         return data
     }
-
-    /// Сохранение API ID / API hash, введённых пользователем, и запуск TDLib с ними.
-    func submitCredentials(apiId: Int, apiHash: String) {
-        let hash = apiHash.trimmingCharacters(in: .whitespacesAndNewlines)
-        let credentials = SkyCredentials(apiId: apiId, apiHash: hash)
-        saveCredentials(credentials)
-        authError = nil
-        isBusy = true
-        waitingForCredentials = false
-        applyTdlibParameters(credentials)
-    }
-
-
-
-
-
-
-
-
-
-
 
     private func applyTdlibParameters(_ credentials: SkyCredentials) {
         guard let client else { return }
@@ -244,15 +212,14 @@ final class TelegramService: ObservableObject {
                     DispatchQueue.main.async {
                         guard let self else { return }
                         self.isBusy = false
-                        self.waitingForCredentials = true
-                        self.authStage = .needsCredentials
+                        self.authStage = .configurationUnavailable
                         self.authError = self.describe(error)
                     }
                 }
             }
         } catch {
             isBusy = false
-            waitingForCredentials = true
+            authStage = .configurationUnavailable
             authError = describe(error)
         }
     }
@@ -576,15 +543,13 @@ final class TelegramService: ObservableObject {
         switch state {
         case .authorizationStateWaitTdlibParameters:
 
-            waitingForCredentials = false
             isBusy = true
             authError = nil
             if let credentials = loadCredentials() {
                 applyTdlibParameters(credentials)
             } else {
                 isBusy = false
-                waitingForCredentials = true
-                authStage = .needsCredentials
+                authStage = .configurationUnavailable
             }
 
         case .authorizationStateWaitPhoneNumber:
@@ -1303,7 +1268,7 @@ final class TelegramService: ObservableObject {
         let hint: String
         switch td.message {
         case "API_ID_INVALID", "API_ID_PUBLISHED_FLOOD", "API_ID_INVALID_SCHEME":
-            hint = "Неверный API ID или API hash. Проверьте ключи с my.telegram.org"
+            hint = "Telegram отклонил конфигурацию приложения."
         case "PHONE_NUMBER_INVALID":
             hint = "Неверный номер телефона. Укажите номер в международном формате, например +7 999 123-45-67"
         case "PHONE_NUMBER_FLOOD":

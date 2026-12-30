@@ -43,7 +43,7 @@ struct SkyEmailCodeInfo: Equatable {
 
 enum SkyAuthStage: Equatable {
     case starting
-    case needsCredentials
+    case configurationUnavailable
     case waitPhone
     case waitCode(SkyCodeInfo)
     case waitPassword(String)

@@ -398,7 +398,6 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 7) {
             sectionHeader("О SkyGram Native")
 
-            VStack(spacing: 0) {
                 aboutRow("Движок", "TDLib 1.8.71 (Swiftgram/TDLibKit) — официальная библиотека Telegram, MTProto напрямую с iPhone")
                 divider
                 aboutRow("Интерфейс", "нативный SwiftUI в стиле оригинального Telegram, без WebView и Telegram Web")

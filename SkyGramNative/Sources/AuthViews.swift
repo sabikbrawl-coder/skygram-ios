@@ -6,8 +6,6 @@ struct AuthFlowView: View {
     @EnvironmentObject private var service: TelegramService
     @EnvironmentObject private var settings: SkySettings
 
-    @State private var apiIdField = ""
-    @State private var apiHashField = ""
     @State private var phoneField = ""
     @State private var codeField = ""
     @State private var passwordField = ""
@@ -21,8 +19,6 @@ struct AuthFlowView: View {
     private var palette: SkyPalette { settings.palette }
 
     enum Field: Hashable {
-        case apiId
-        case apiHash
         case phone
         case code
         case password
@@ -83,8 +79,8 @@ struct AuthFlowView: View {
     @ViewBuilder
     private var stageContent: some View {
         switch service.authStage {
-        case .needsCredentials:
-            credentialsCard
+        case .configurationUnavailable:
+            Text("Не удалось подключить приложение к Telegram. Обратись к разработчику SkyGram.").multilineTextAlignment(.center).padding()
         case .waitPhone:
             phoneCard
         case .waitCode(let info):
@@ -107,47 +103,6 @@ struct AuthFlowView: View {
     }
 
     // MARK: - Карточки этапов (в стиле карточки входа Telegram)
-
-    private var credentialsCard: some View {
-        card(
-            title: "Настройка SkyGram",
-            subtitle: "Один раз укажи ключи своего приложения Telegram. Они сохраняются в связке ключей iPhone."
-        ) {
-            glassField("api_id (например, 1234567)", text: $apiIdField, field: .apiId, keyboard: .numberPad)
-            glassField("api_hash (32 символа)", text: $apiHashField, field: .apiHash)
-            primaryButton("Продолжить", icon: "arrow.right") {
-                submitCredentials()
-            }
-
-
-
-
-
-
-
-
-
-
-
-
-            Link(destination: URL(string: "https://my.telegram.org/apps")!) {
-                HStack(spacing: 7) {
-                    Image(systemName: "safari.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text("Открыть my.telegram.org")
-                        .font(.system(size: 14, weight: .semibold))
-                    Spacer(minLength: 0)
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 12, weight: .semibold))
-                }
-                .foregroundColor(palette.accent)
-                .padding(.horizontal, 13)
-                .frame(height: 40)
-                .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(palette.fieldBackground))
-            }
-        }
-    }
 
     private var phoneCard: some View {
         card(
@@ -314,21 +269,6 @@ struct AuthFlowView: View {
 
     // MARK: - Действия
 
-    private func submitCredentials() {
-        localError = nil
-        let idText = apiIdField.trimmingCharacters(in: .whitespacesAndNewlines)
-        let hash = apiHashField.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let apiId = Int(idText), apiId > 0 else {
-            localError = "API ID должен быть положительным числом из my.telegram.org"
-            return
-        }
-        guard hash.count >= 16 else {
-            localError = "API hash слишком короткий. Скопируйте его целиком с my.telegram.org"
-            return
-        }
-        focusedField = nil
-        service.submitCredentials(apiId: apiId, apiHash: hash)
-    }
 
     private func submitPhone() {
         localError = nil
