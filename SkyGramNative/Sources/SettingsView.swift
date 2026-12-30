@@ -33,7 +33,7 @@ struct SettingsView: View {
 
     var body: some View {
         ZStack {
-            palette.groupedBackground.ignoresSafeArea()
+            LinearGradient(colors: [Color(hex:"#5687ca"), Color(hex:"#526db4"), palette.groupedBackground], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -99,55 +99,35 @@ struct SettingsView: View {
     // MARK: Шапка
 
     private var topBar: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Настройки")
-                .font(.system(size: 34, weight: .bold))
-                .foregroundColor(palette.text)
-            HStack(spacing: 5) {
-                Circle()
-                    .fill(statusColor)
-                    .frame(width: 7, height: 7)
-                Text("TDLib · \(service.connection.label)")
-                    .font(.system(size: 12.5, weight: .regular))
-                    .foregroundColor(palette.secondaryText)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        Text("SkyGram").font(.system(size:16, weight:.heavy, design:.rounded))
+            .foregroundColor(.white).padding(.horizontal,16).padding(.vertical,6)
+            .background(Color.white.opacity(0.2), in: Capsule()).frame(maxWidth:.infinity)
     }
-
-    // MARK: Профиль
 
     private var profileSection: some View {
-        HStack(spacing: 13) {
-            AvatarView(fileId: service.me?.photoFileId, title: service.me?.displayName ?? "SkyGram", size: 64)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(service.me?.displayName ?? "Аккаунт Telegram")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundColor(palette.text)
-                    .lineLimit(1)
-                if let username = service.me?.username, !username.isEmpty {
-                    Text("@\(username)")
-                        .font(.system(size: 14.5, weight: .regular))
-                        .foregroundColor(palette.accent)
-                        .lineLimit(1)
-                }
-                if let phone = service.me?.phoneNumber, !phone.isEmpty {
-                    Text(phone)
-                        .font(.system(size: 13, weight: .regular))
-                        .foregroundColor(palette.secondaryText)
-                }
+        VStack(spacing: 10) {
+            HStack(spacing:24) {
+                Text("🪼").font(.title)
+                AvatarView(fileId: service.me?.photoFileId, title: service.me?.displayName ?? "SkyGram", size: 102)
+                Text("🪐").font(.title)
             }
-            Spacer(minLength: 0)
-            if service.me?.isCreator == true {
-                VerifiedBadge(size: 18)
+            Text(service.me?.displayName ?? "SkyGram")
+                .font(.system(size:26,weight:.heavy,design:.rounded))
+            HStack {
+                Circle().fill(statusColor).frame(width:8,height:8)
+                Text(service.connection.label).font(.subheadline)
             }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.cellBackground))
+            if let name = service.me?.username, !name.isEmpty {
+                Text("@"+name).bold().padding(.horizontal,16).padding(.vertical,6)
+                    .background(Color.black.opacity(0.17), in: Capsule())
+            }
+            Button(action:onOpenMusic) {
+                Label("Музыка", systemImage:"music.note").bold()
+                    .frame(maxWidth:.infinity).frame(height:64)
+                    .background(LinearGradient(colors:[Color.indigo.opacity(0.7),Color.teal.opacity(0.6)],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:20))
+            }
+        }.foregroundColor(.white).padding(.horizontal,16).frame(maxWidth:.infinity)
     }
-
-    // MARK: Оформление
 
     private var appearanceSection: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -520,3 +500,4 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+

@@ -234,26 +234,26 @@ struct SkyMusicPlayerView: View {
     private var playerBackground: some View {
         ZStack {
             LinearGradient(
-                colors: [Color(hex: "#6e83e0"), Color(hex: "#4a5cbb"), Color(hex: "#222c6e")],
+                colors: [Color(hex: "#647278"), Color(hex: "#626c70"), Color(hex: "#414d50")],
                 startPoint: .top,
                 endPoint: .bottom
             )
             .ignoresSafeArea()
 
             Circle()
-                .fill(Color(hex: "#b5c5ff").opacity(0.34))
+                .fill(Color(hex: "#b8e4de").opacity(0.34))
                 .frame(width: 380, height: 380)
                 .blur(radius: 95)
                 .offset(x: -130, y: -240)
 
             Circle()
-                .fill(Color(hex: "#1b2a82").opacity(0.55))
+                .fill(Color(hex: "#314d50").opacity(0.55))
                 .frame(width: 430, height: 430)
                 .blur(radius: 105)
                 .offset(x: 150, y: 300)
 
             Circle()
-                .fill(Color(hex: "#8fb0ff").opacity(0.18))
+                .fill(Color(hex: "#99dad3").opacity(0.18))
                 .frame(width: 240, height: 240)
                 .blur(radius: 70)
                 .offset(x: 130, y: -90)
@@ -427,13 +427,13 @@ struct SkyMusicPlayerView: View {
             } label: {
                 Image(systemName: audio.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 33, weight: .heavy))
-                    .foregroundColor(Color(hex: "#16214f"))
+                    .foregroundColor(Color(hex: "#14383d"))
                     .frame(width: 94, height: 66)
                     .background(
                         RoundedRectangle(cornerRadius: 25, style: .continuous)
                             .fill(
                                 LinearGradient(
-                                    colors: [Color(hex: "#c9dcff"), Color(hex: "#8eabff")],
+                                    colors: [Color(hex: "#b1eee9"), Color(hex: "#90dad3")],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
@@ -587,3 +587,4 @@ struct SkyMusicPlayerView: View {
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 }
+
