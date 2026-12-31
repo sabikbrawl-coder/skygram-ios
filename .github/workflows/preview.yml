@@ -1,0 +1,27 @@
+name: SkyGram offline preview
+on:
+  push:
+    branches: [offline-preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: |
+          cd Preview
+          xcodegen generate
+          xcodebuild -quiet -project SkyGramBeta.xcodeproj -scheme SkyGramBeta -configuration Release -destination generic/platform=iOS -derivedDataPath dist CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload
+          cp -R dist/Build/Products/Release-iphoneos/SkyGramBeta.app Payload/
+          test -x Payload/SkyGramBeta.app/SkyGramBeta
+          zip -qry SkyGram-Beta.ipa Payload
+          unzip -tq SkyGram-Beta.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyGram-Beta
+          path: Preview/SkyGram-Beta.ipa
+          if-no-files-found: error
