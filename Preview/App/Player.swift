@@ -171,7 +171,7 @@ struct SkyMusicPlayerView:View {
             }
         }
     }
-    var controls:some View {
+    @ViewBuilder var controls:some View {
         VStack(alignment:.leading,spacing:6) {
             Text(a.title).font(.title.bold()).lineLimit(2)
             Text(a.artist.isEmpty ? "На устройстве" : a.artist).foregroundStyle(.secondary)
@@ -198,4 +198,5 @@ struct SkyMusicPlayerView:View {
         }.padding(18).background(p.accent.opacity(0.13),in:Capsule())
     }
 }
+
 
