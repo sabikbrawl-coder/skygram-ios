@@ -155,15 +155,69 @@ final class TelegramService: ObservableObject {
     // MARK: - Учётные данные API
 
     private func loadCredentials() -> SkyCredentials? {
+        #if SKY_NATIVE
+        guard let bytes = KeychainStore.data("skygram.telegram.app.v1") else { return nil }
+        #else
         guard let url = Bundle.main.url(forResource: "SkyConfig", withExtension: "json"),
-              let bytes = try? Data(contentsOf: url),
-              let config = try? JSONDecoder().decode(AppConfig.self, from: bytes),
-              config.api_id > 0, config.api_hash.count == 32,
-              config.api_hash.allSatisfy({ $0.isHexDigit }) else { return nil }
+              let bytes = try? Data(contentsOf: url) else { return nil }
+        #endif
+        guard let config = try? JSONDecoder().decode(AppConfig.self, from: bytes),
+              config.api_id > 0, config.api_id <= Int32.max,
+              config.api_hash.range(of: "^[a-fA-F0-9]{32}$", options: .regularExpression) != nil else { return nil }
         return SkyCredentials(apiId: config.api_id, apiHash: config.api_hash)
     }
 
-    private struct AppConfig: Decodable {
+    #if SKY_NATIVE
+    func configureApp(_ rawId: String, _ rawHash: String) {
+        guard !isBusy, let client else { return }
+        let hash = rawHash.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let id = Int32(rawId.trimmingCharacters(in: .whitespacesAndNewlines)), id > 0,
+              hash.range(of: "^[a-fA-F0-9]{32}$", options: .regularExpression) != nil else {
+            authError = "Проверь API ID и API Hash. В хеше должно быть 32 символа от 0 до 9 и от A до F."
+            return
+        }
+        guard let data = try? JSONEncoder().encode(AppConfig(api_id:Int(id), api_hash:hash.lowercased())),
+              KeychainStore.setData(data, for:"skygram.telegram.app.v1"),
+              let credentials = loadCredentials() else {
+            authError = "Не удалось сохранить данные в Связке ключей iPhone."
+            return
+        }
+        isBusy = true
+        authError = nil
+        if authStage == .configurationUnavailable {
+            applyTdlibParameters(credentials)
+        } else {
+            do {
+                try client.close { [weak self] result in
+                    if case .failure(let error) = result {
+                        DispatchQueue.main.async {
+                            self?.isBusy = false
+                            self?.authError = error.localizedDescription
+                        }
+                    }
+                }
+            } catch {
+                isBusy = false
+                authError = error.localizedDescription
+            }
+        }
+    }
+
+    func fetchTrack(_ id:Int, completion:@escaping (String?) -> Void) {
+        guard let client else { completion(nil); return }
+        do {
+            try client.downloadFile(fileId:id,limit:0,offset:0,priority:16,synchronous:true) { result in
+                DispatchQueue.main.async {
+                    if case .success(let file) = result, file.local.isDownloadingCompleted,
+                       !file.local.path.isEmpty { completion(file.local.path) }
+                    else { completion(nil) }
+                }
+            }
+        } catch { completion(nil) }
+    }
+    #endif
+
+    private struct AppConfig: Codable {
         let api_id: Int
         let api_hash: String
     }

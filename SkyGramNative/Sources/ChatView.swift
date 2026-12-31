@@ -745,7 +745,11 @@ struct MessageContentView: View {
 
         case .messageAudio(let audio):
             VStack(alignment: .leading, spacing: 4) {
+                #if SKY_NATIVE
+                TrackButton(fileID:audio.audio.audio.id)
+                #else
                 Label("Аудио", systemImage: "music.note")
+                #endif
                 let subtitle = [audio.audio.performer, audio.audio.title]
                     .filter { !$0.isEmpty }
                     .joined(separator: " — ")
