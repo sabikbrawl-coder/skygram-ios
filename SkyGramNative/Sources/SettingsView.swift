@@ -18,8 +18,8 @@ struct SettingsView: View {
     private var deletedTotal: Int { service.deletedCount() }
 
     private var versionText: String {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.3"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "4"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "6"
         return "\(version) (\(build))"
     }
 
@@ -405,7 +405,7 @@ struct SettingsView: View {
                 divider
                 aboutRow("Версия", versionText)
                 divider
-                aboutRow("Telegram API", "Собственные ключи приложения в связке ключей iPhone")
+                aboutRow("Telegram API", "Встроенные ключи SkyGram (публичные ключи Telegram Desktop, api_id 2040) или свои в связке ключей iPhone")
                 divider
                 aboutRow("Удалённые", "локальный архив сообщений, удалённых после загрузки в SkyGram; просмотр в ленте чата и в архиве")
                 divider

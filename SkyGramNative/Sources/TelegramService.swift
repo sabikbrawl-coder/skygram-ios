@@ -115,6 +115,11 @@ final class TelegramService: ObservableObject {
     private let apiHashKey = "skygram.apiHash"
     private let databaseKeyKey = "skygram.databaseKey"
 
+    /// Встроенные ключи SkyGram: публичные константы Telegram Desktop (api_id 2040).
+    /// С ними вход идёт сразу по номеру телефона — код и облачный пароль, без экрана настройки.
+    /// Если Telegram их отклонит, откроется резервный экран «Настройка SkyGram» для своих ключей.
+    private let builtInCredentials = SkyCredentials(apiId: 2040, apiHash: "b18441a1ff607e10a989891a5462e627")
+
     init() {
         deletedMessages = SkyDeletedStore.shared.items
     }
@@ -164,7 +169,7 @@ final class TelegramService: ObservableObject {
            hash.count >= 16 {
             return SkyCredentials(apiId: apiId, apiHash: hash)
         }
-        return nil
+        return builtInCredentials
     }
 
     private func saveCredentials(_ credentials: SkyCredentials) {
@@ -176,7 +181,7 @@ final class TelegramService: ObservableObject {
         if let idString = KeychainStore.string(apiIdKey), let id = Int(idString) {
             return "\(id) (свои)"
         }
-        return nil
+        return "\(builtInCredentials.apiId) (встроенные)"
     }
 
     private func databaseKey() -> Data? {
@@ -202,8 +207,15 @@ final class TelegramService: ObservableObject {
         applyTdlibParameters(credentials)
     }
 
-
-
+    /// Сброс сохранённых пользовательских ключей и повторный запуск со встроенными ключами SkyGram.
+    func useBuiltInCredentials() {
+        KeychainStore.remove(apiIdKey)
+        KeychainStore.remove(apiHashKey)
+        authError = nil
+        isBusy = true
+        waitingForCredentials = false
+        applyTdlibParameters(builtInCredentials)
+    }
 
 
 
