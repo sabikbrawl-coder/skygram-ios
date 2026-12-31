@@ -2,9 +2,10 @@ import SwiftUI
 
 @main struct BetaApp:App {
     @StateObject var settings = SkySettings()
+    @StateObject var library = Library()
     var body:some Scene {
         WindowGroup {
-            Home().environmentObject(settings)
+            BetaGate().environmentObject(settings).environmentObject(library)
                 .preferredColorScheme(settings.theme == .day ? .light : .dark)
                 .tint(settings.palette.accent)
         }
@@ -43,7 +44,8 @@ struct Home:View {
     @State var music = false
     @State var search = ""
     @State var filter = 0
-    @StateObject private var library = Library()
+    @EnvironmentObject private var library:Library
+    @Binding var preview:Bool
     @State var seen:Set<Int> = []
     @AppStorage("beta.ghost") var ghost = false
     @AppStorage("beta.proxy") var proxy = false
@@ -149,6 +151,7 @@ struct Home:View {
                     Toggle("Режим призрака",isOn:$ghost)
                     Toggle("TG WS Proxy",isOn:$proxy)
                     Text("В режиме призрака счётчики не сбрасываются. Прокси показан для ознакомления. Сетевых подключений нет.").font(.footnote).foregroundStyle(p.secondaryText)
+                    Button("К экрану входа") { preview = false }
                     Button("Восстановить непрочитанные") { seen.removeAll() }
                 }.padding().background(p.cellBackground,in:RoundedRectangle(cornerRadius:22))
             }.padding(.horizontal).padding(.bottom)

@@ -1,4 +1,4 @@
-name: SkyGram offline preview
+name: SkyGram Beta 4.3
 on:
   push:
     branches: [offline-preview]
@@ -18,6 +18,23 @@ jobs:
           mkdir Payload
           cp -R dist/Build/Products/Release-iphoneos/SkyGramBeta.app Payload/
           test -x Payload/SkyGramBeta.app/SkyGramBeta
+      - name: Configure native login when developer credentials are available
+        env:
+          APP_ID: ${{ secrets.TELEGRAM_API_ID }}
+          APP_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          cd Preview
+          python3 - <<'PY'
+          import json, os, re, pathlib
+          i, h = os.environ["APP_ID"], os.environ["APP_HASH"]
+          if not i and not h:
+              print("Offline login tour only")
+          else:
+              if not re.fullmatch("[1-9][0-9]{0,9}",i) or not re.fullmatch("[a-fA-F0-9]{32}",h):
+                  raise SystemExit("Incorrect application configuration")
+              app = pathlib.Path("Payload/SkyGramBeta.app")
+              (app/"SkyConfig.json").write_text(json.dumps(dict(api_id=int(i),api_hash=h)))
+          PY
           zip -qry SkyGram-Beta.ipa Payload
           unzip -tq SkyGram-Beta.ipa
       - uses: actions/upload-artifact@v4
