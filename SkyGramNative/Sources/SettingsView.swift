@@ -18,8 +18,8 @@ struct SettingsView: View {
     private var deletedTotal: Int { service.deletedCount() }
 
     private var versionText: String {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.3"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "4"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.6"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "7"
         return "\(version) (\(build))"
     }
 
@@ -404,6 +404,8 @@ struct SettingsView: View {
                 aboutRow("Интерфейс", "нативный SwiftUI в стиле оригинального Telegram, без WebView и Telegram Web")
                 divider
                 aboutRow("Версия", versionText)
+                divider
+                aboutRow("Telegram API", "вход по номеру телефона со встроенными ключами SkyGram (публичные ключи Telegram Desktop, api_id 2040); свои API ID и Hash — только в резервном подключении")
                 divider
                 aboutRow("Удалённые", "локальный архив сообщений, удалённых после загрузки в SkyGram; просмотр в ленте чата и в архиве")
                 divider

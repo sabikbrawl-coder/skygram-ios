@@ -44,7 +44,7 @@ struct AuthFlowView: View {
                     } else {
                         stageContent
                         if service.authStage == .waitPhone {
-                            Button("Изменить API ID и Hash") { editingApp = true }
+                            Button("Резерв: свои API ID и Hash") { editingApp = true }
                         }
                     }
                     if let message = localError ?? service.authError {
@@ -92,7 +92,7 @@ struct AuthFlowView: View {
     private var stageContent: some View {
         switch service.authStage {
         case .configurationUnavailable:
-            Text("Не удалось подключить приложение к Telegram. Обратись к разработчику SkyGram.").multilineTextAlignment(.center).padding()
+            Text("Не удалось подключить приложение к Telegram встроенными ключами. Попробуй встроенные ключи ещё раз или укажи свои API ID и API Hash в резервном подключении.").multilineTextAlignment(.center).padding()
         case .waitPhone:
             phoneCard
         case .waitCode(let info):
@@ -117,15 +117,48 @@ struct AuthFlowView: View {
     // MARK: - Карточки этапов (в стиле карточки входа Telegram)
 
     private var appCard: some View {
-        card(title:"Подключить Telegram",subtitle:"Один раз введи данные своего приложения с my.telegram.org. Они сохранятся в Связке ключей на этом iPhone.") {
+        let failed = service.authStage == .configurationUnavailable
+        return card(
+            title: "Резервное подключение",
+            subtitle: failed
+                ? "Telegram не принял встроенные ключи SkyGram. Нажми «Попробовать встроенные ключи» ещё раз или укажи API ID и API Hash своего приложения с my.telegram.org — они сохранятся в Связке ключей на этом iPhone."
+                : "Обычно ничего вводить не нужно: SkyGram сразу просит номер телефона и входит со встроенными ключами. Свои API ID и API Hash с my.telegram.org нужны только как запасной вариант — они сохранятся в Связке ключей на этом iPhone."
+        ) {
+            Button {
+                localError = nil
+                appId = ""
+                appHash = ""
+                editingApp = false
+                service.useBuiltInCredentials()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "key.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text("Попробовать встроенные ключи")
+                        .font(.system(size: 16, weight: .semibold))
+                }
+                .foregroundColor(palette.accent)
+                .frame(maxWidth: .infinity)
+                .frame(height: 46)
+                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(palette.accent.opacity(0.6), lineWidth: 1.2))
+            }
+            .buttonStyle(.plain)
+            .disabled(service.isBusy)
             TextField("API ID",text:$appId).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
             SecureField("API Hash",text:$appHash).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
             primaryButton("Продолжить",icon:"arrow.right") {
                 localError = nil
                 service.configureApp(appId,appHash)
-                if service.isBusy { appHash = ""; editingApp = false }
+                if service.isBusy { appId = ""; appHash = ""; editingApp = false }
             }
-            if editingApp { Button("Отмена") { editingApp = false; appHash = ""; service.authError = nil } }
+            if editingApp && !failed {
+                Button("Отмена") {
+                    editingApp = false
+                    appId = ""
+                    appHash = ""
+                    service.authError = nil
+                }
+            }
         }
     }
 

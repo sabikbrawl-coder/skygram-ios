@@ -112,6 +112,11 @@ final class TelegramService: ObservableObject {
 
     private let databaseKeyKey = "skygram.databaseKey"
 
+    /// Встроенные ключи SkyGram: публичные константы Telegram Desktop (api_id 2040).
+    /// С ними сразу открывается вход по номеру телефона: номер → код → облачный пароль,
+    /// без экрана «Подключить Telegram». Свои ключи, сохранённые в Связке ключей, имеют приоритет.
+    private let builtInCredentials = SkyCredentials(apiId: 2040, apiHash: "b18441a1ff607e10a989891a5462e627")
+
     init() {
         deletedMessages = SkyDeletedStore.shared.items
     }
@@ -156,14 +161,21 @@ final class TelegramService: ObservableObject {
 
     private func loadCredentials() -> SkyCredentials? {
         #if SKY_NATIVE
-        guard let bytes = KeychainStore.data("skygram.telegram.app.v1") else { return nil }
+        // Нет своих ключей в Связке ключей — входим со встроенными ключами SkyGram по номеру телефона.
+        guard let bytes = KeychainStore.data("skygram.telegram.app.v1") else { return builtInCredentials }
         #else
         guard let url = Bundle.main.url(forResource: "SkyConfig", withExtension: "json"),
               let bytes = try? Data(contentsOf: url) else { return nil }
         #endif
         guard let config = try? JSONDecoder().decode(AppConfig.self, from: bytes),
               config.api_id > 0, config.api_id <= Int32.max,
-              config.api_hash.range(of: "^[a-fA-F0-9]{32}$", options: .regularExpression) != nil else { return nil }
+              config.api_hash.range(of: "^[a-fA-F0-9]{32}$", options: .regularExpression) != nil else {
+            #if SKY_NATIVE
+            return builtInCredentials
+            #else
+            return nil
+            #endif
+        }
         return SkyCredentials(apiId: config.api_id, apiHash: config.api_hash)
     }
 
@@ -186,6 +198,31 @@ final class TelegramService: ObservableObject {
         authError = nil
         if authStage == .configurationUnavailable {
             applyTdlibParameters(credentials)
+        } else {
+            do {
+                try client.close { [weak self] result in
+                    if case .failure(let error) = result {
+                        DispatchQueue.main.async {
+                            self?.isBusy = false
+                            self?.authError = error.localizedDescription
+                        }
+                    }
+                }
+            } catch {
+                isBusy = false
+                authError = error.localizedDescription
+            }
+        }
+    }
+
+    /// Удаляет сохранённые свои ключи и запускает вход со встроенными ключами SkyGram (api_id 2040).
+    func useBuiltInCredentials() {
+        guard !isBusy, let client else { return }
+        KeychainStore.remove("skygram.telegram.app.v1")
+        isBusy = true
+        authError = nil
+        if authStage == .configurationUnavailable {
+            applyTdlibParameters(builtInCredentials)
         } else {
             do {
                 try client.close { [weak self] result in
