@@ -44,31 +44,24 @@ struct SkyTabBar: View {
         unread > 99 ? "99+" : "\(unread)"
     }
 
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach([SkyTab.chats, .calls, .contacts, .settings]) { tab in
+    var body:some View {
+        HStack(spacing:0) {
+            ForEach([SkyTab.chats,.calls,.contacts,.settings]) { tab in
                 let active = selected == tab
-                Button { withAnimation(.spring(response: 0.32)) { onSelect(tab) } } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: tab.icon).font(.system(size: 20, weight: .bold))
-                        if active {
-                            Text(tab.title).font(.system(size: 16, weight: .bold, design: .rounded))
-                                .lineLimit(1).minimumScaleFactor(0.65)
-                        }
-                        if tab == .chats && unread > 0 {
-                            Text(unreadLabel).font(.system(size: 11, weight: .heavy))
-                                .padding(4).background(Color.white.opacity(0.22), in: Capsule())
-                        }
-                    }
-                    .frame(maxWidth: active ? .infinity : 53).frame(height: 48)
-                    .background(active ? Color.white.opacity(0.19) : Color.clear, in: Capsule())
-                    .foregroundColor(palette.isLight ? Color(hex:"#164E4A") : Color(hex:"#9AECDD"))
-                }.accessibilityLabel(tab.title)
+                Button { withAnimation(.easeInOut(duration:0.22)) { onSelect(tab) } } label:{
+                    VStack(spacing:5) {
+                        Image(systemName:tab.icon).font(.system(size:19))
+                            .frame(width:64,height:32)
+                            .background(active ? palette.accent.opacity(0.25):Color.clear,in:Capsule())
+                            .overlay(alignment:.topTrailing) {
+                                if tab == .chats && unread > 0 {
+                                    Text(unreadLabel).font(.system(size:10,weight:.bold)).foregroundStyle(.white).padding(4).background(Color(hex:"#B3261E"),in:Capsule()).offset(x:2,y:-3)
+                                }
+                            }
+                        Text(tab.title).font(.system(size:12,weight:active ? .bold:.medium)).lineLimit(1).minimumScaleFactor(0.78)
+                    }.frame(maxWidth:.infinity).foregroundStyle(active ? palette.text:palette.secondaryText)
+                }
             }
-        }
-        .padding(6)
-        .background(palette.isLight ? Color(hex:"#BAF6EA") : Color(hex:"#10222A"), in: Capsule())
-        .shadow(color: .black.opacity(0.14), radius: 10, y: 3)
-        .padding(.horizontal, 12).padding(.vertical, 4)
+        }.padding(.vertical,11).background((palette.isLight ? Color(hex:"#F3EDF7"):Color(hex:"#211F26")).ignoresSafeArea(edges:.bottom))
     }
 }

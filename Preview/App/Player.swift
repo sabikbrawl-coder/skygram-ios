@@ -1,490 +1,201 @@
 import SwiftUI
-import Combine
-final class SkyMusicPlayer: ObservableObject {
-    @Published var isPlaying = false
-    @Published var currentTime = 45.0
-    let duration = 104.0
-    @Published var isShuffleOn = false
-    @Published var isRepeatOn = true
-    @Published var rate: Float = 1
-    private var timer: Timer?
-    func play() {
+import AVFoundation
+import UniformTypeIdentifiers
+import AVKit
+
+final class Library: NSObject, ObservableObject, AVAudioPlayerDelegate {
+    @Published var urls:[URL] = []
+    @Published var selected:URL?
+    @Published var playing = false
+    @Published var duration = 0.0
+    @Published var elapsed = 0.0
+    @Published var shuffle = false
+    @Published var loop = false
+    @Published var rate:Float = 1
+    @Published var error = ""
+    @Published var artwork:UIImage?
+    @Published var artist = ""
+    private var engine:AVAudioPlayer?
+    private var timer:Timer?
+    private let folder = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0].appendingPathComponent("Audio")
+    var title:String { selected?.deletingPathExtension().lastPathComponent ?? "Твоя музыка" }
+    override init() {
+        super.init()
+        do {
+            try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+            let files = try FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:nil,options:.skipsHiddenFiles)
+            let names = UserDefaults.standard.stringArray(forKey:"queue") ?? []
+            urls = files.sorted{ (names.firstIndex(of:$0.lastPathComponent) ?? Int.max) < (names.firstIndex(of:$1.lastPathComponent) ?? Int.max) }
+            if let first = urls.first { load(first,auto:false) }
+        } catch { self.error = error.localizedDescription }
+    }
+    func save() { UserDefaults.standard.set(urls.map{$0.lastPathComponent},forKey:"queue") }
+    func add(_ items:[URL]) {
+        let start = urls.count
+        for url in items {
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            do {
+                var dst = folder.appendingPathComponent(url.lastPathComponent)
+                var n = 1
+                while FileManager.default.fileExists(atPath:dst.path) {
+                    n += 1
+                    dst = folder.appendingPathComponent(url.deletingPathExtension().lastPathComponent+" (\(n))."+url.pathExtension)
+                }
+                try FileManager.default.copyItem(at:url,to:dst)
+                do { _ = try AVAudioPlayer(contentsOf:dst) }
+                catch { try? FileManager.default.removeItem(at:dst); throw error }
+                urls.append(dst)
+            } catch { self.error = "Не удалось открыть «\(url.lastPathComponent)». Попробуй MP3, M4A или WAV без защиты." }
+        }
+        save()
+        if urls.count > start { load(urls[start]) }
+    }
+    func remove(_ offsets:IndexSet) {
+        for i in offsets.sorted(by:>) {
+            let url = urls[i]
+            do {
+                try FileManager.default.removeItem(at:url)
+                if selected == url { pause(); engine = nil; selected = nil; artwork = nil; artist = ""; duration = 0; elapsed = 0 }
+                urls.remove(at:i)
+            } catch { self.error = error.localizedDescription }
+        }
+        save()
+        if selected == nil, let first = urls.first { load(first,auto:false) }
+    }
+    func load(_ url:URL,auto:Bool = true) {
         pause()
-        if currentTime >= duration { currentTime = 0 }
-        isPlaying = true
-        timer = Timer.scheduledTimer(withTimeInterval:0.2,repeats:true) { [weak self] _ in
-            guard let self else { return }
-            self.currentTime += 0.2 * Double(self.rate)
-            if self.currentTime >= self.duration {
-                if self.isRepeatOn { self.currentTime = 0 }
-                else { self.currentTime = self.duration; self.pause() }
+        do {
+            let audio = try AVAudioPlayer(contentsOf:url)
+            audio.enableRate = true; audio.rate = rate; audio.delegate = self
+            engine = audio; duration = audio.duration; elapsed = 0; selected = url
+            artwork = nil; artist = ""
+            for field in AVURLAsset(url:url).commonMetadata {
+                if field.commonKey == .commonKeyArtwork, let bytes = field.dataValue { artwork = UIImage(data:bytes) }
+                if field.commonKey == .commonKeyArtist { artist = field.stringValue ?? "" }
             }
-        }
+            if auto { play() }
+        } catch { self.error = error.localizedDescription }
     }
-    func pause() { isPlaying = false; timer?.invalidate(); timer = nil }
-    func seek(to value:Double) { currentTime = min(duration,max(0,value)) }
-    func togglePlay() { if isPlaying { pause() } else { play() } }
-    func toggleRepeat() { isRepeatOn.toggle() }
-    func toggleShuffle() { isShuffleOn.toggle() }
-    func cycleRate() { rate = rate >= 2 ? 1 : rate + 0.25 }
-}
-struct WaveformSeekBar: View {
-    let progress: Double
-    let onSeek: (Double) -> Void
-
-    @State private var dragProgress: Double?
-
-    private static let amplitudes: [CGFloat] = [
-        16, 26, 12, 30, 20, 10, 24, 34, 18, 28, 14, 32,
-        22, 12, 30, 26, 18, 34, 16, 28, 22, 36, 20, 30,
-        14, 26, 32, 18, 24, 12, 28, 34, 20, 16, 30, 22,
-        28, 14, 26, 18, 32, 24, 12, 28, 20, 16
-    ]
-
-    var body: some View {
-        GeometryReader { geo in
-            let shown = dragProgress ?? max(0, min(1, progress))
-            let count = Self.amplitudes.count
-            let gap: CGFloat = 3
-            let barWidth = max(1.4, (geo.size.width - gap * CGFloat(count - 1)) / CGFloat(count))
-
-            HStack(alignment: .center, spacing: gap) {
-                ForEach(0..<count, id: \.self) { index in
-                    let threshold = (Double(index) + 0.5) / Double(count)
-                    Capsule()
-                        .fill(threshold <= shown ? Color.white : Color.white.opacity(0.30))
-                        .frame(width: barWidth, height: Self.amplitudes[index])
-                }
+    func play() {
+        guard let engine else { return }
+        do {
+            let device = AVAudioSession.sharedInstance()
+            try device.setCategory(.playback)
+            try device.setActive(true)
+            if elapsed >= duration { seek(0) }
+            playing = engine.play()
+            if !playing { error = "Не удалось запустить воспроизведение"; return }
+            timer?.invalidate()
+            timer = Timer.scheduledTimer(withTimeInterval:0.25,repeats:true) { [weak self] _ in
+                guard let self, let audio = self.engine else { return }
+                self.elapsed = audio.currentTime
+                if !audio.isPlaying { self.pause() }
             }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .center)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        let fraction = max(0, min(1, Double(value.location.x / max(1, geo.size.width))))
-                        dragProgress = fraction
-                    }
-                    .onEnded { value in
-                        let fraction = max(0, min(1, Double(value.location.x / max(1, geo.size.width))))
-                        dragProgress = nil
-                        onSeek(fraction)
-                    }
-            )
-        }
+        } catch { self.error = error.localizedDescription }
+    }
+    func pause() { timer?.invalidate(); timer = nil; engine?.pause(); playing = false }
+    func toggle() { if playing { pause() } else { play() } }
+    func seek(_ t:Double) { elapsed = min(duration,max(0,t)); engine?.currentTime = elapsed }
+    func speed() { rate = rate >= 2 ? 0.75 : rate + 0.25; engine?.rate = rate }
+    func step(_ delta:Int) {
+        guard let selected, let i = urls.firstIndex(of:selected) else { return }
+        if shuffle && delta > 0, let other = urls.filter({$0 != selected}).randomElement() { load(other) }
+        else { load(urls[(i+delta+urls.count)%urls.count]) }
+    }
+    func audioPlayerDidFinishPlaying(_ player:AVAudioPlayer,successfully flag:Bool) {
+        guard player === engine else { return }
+        if loop { seek(0); play() }
+        else if shuffle || selected != urls.last { step(1) }
+        else { pause(); elapsed = duration }
     }
 }
-
-// MARK: - Экран плеера «Избранное»
-
-struct SkyMusicPlayerView: View {
-    let onClose: () -> Void
-
-    @StateObject private var audio = SkyMusicPlayer()
-    @State private var liked = true
-    @State private var showQueue = false
-
-    var body: some View {
-        GeometryReader { geo in
-            let coverSize = min(geo.size.width - 64, max(174, geo.size.height * 0.365))
-
-            ZStack {
-                playerBackground
-
-                VStack(spacing: 0) {
-                    header
-
-                    Spacer(minLength: 8)
-
-                    cover(size: coverSize)
-
-                    Spacer(minLength: 12)
-
-                    titleRow
-
-                    Spacer(minLength: 10)
-
-                    waveformSection
-
-                    Spacer(minLength: 12)
-
-                    controls
-
-                    Spacer(minLength: 12)
-
-                    bottomBar
+struct MiniBar:View {
+    @EnvironmentObject var a:Library
+    let open:()->Void
+    var body:some View {
+        HStack(spacing:16) {
+            Button(action:open) {
+                HStack { Image(systemName:"waveform"); Text(a.title).font(.subheadline.bold()).lineLimit(1); Spacer() }
+            }
+            Button(action:a.toggle) { Image(systemName:a.playing ? "pause.fill":"play.fill").frame(width:42,height:42).background(.primary.opacity(0.1),in:Circle()) }
+            Button { a.step(1) } label:{ Image(systemName:"forward.end.fill") }
+        }.padding(.horizontal,18).padding(.vertical,6).background(Color.accentColor.opacity(0.15),in:RoundedRectangle(cornerRadius:20)).padding(.horizontal,12)
+    }
+}
+struct SkyMusicPlayerView:View {
+    @EnvironmentObject var a:Library
+    @EnvironmentObject var settings:SkySettings
+    let onClose:()->Void
+    @State var importing = false
+    @State var queue = false
+    var p:SkyPalette {settings.palette}
+    func time(_ d:Double)->String { String(format:"%d:%02d",Int(d)/60,Int(d)%60) }
+    var body:some View {
+        ScrollView {
+            VStack(spacing:21) {
+                HStack {
+                    Button(action:onClose){ Image(systemName:"chevron.down").frame(width:42,height:42) }
+                    Spacer()
+                    Text("Моя музыка").font(.headline)
+                    Spacer()
+                    Button { importing = true } label:{ Image(systemName:"plus").frame(width:42,height:42).background(p.accent.opacity(0.16),in:Circle()) }
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 6)
-                .padding(.bottom, 10)
+                Color.clear.aspectRatio(1,contentMode:.fit).overlay {
+                    if let image = a.artwork { Image(uiImage:image).resizable().scaledToFill() }
+                    else { Image("MusicCover").resizable().scaledToFill() }
+                }.clipShape(RoundedRectangle(cornerRadius:38))
+                if a.selected == nil {
+                    Text("Твоя музыка").font(.title.bold())
+                    Text("Выбери один или несколько треков из «Файлов». Копии останутся в бете.").multilineTextAlignment(.center).foregroundStyle(.secondary)
+                    Button { importing = true } label:{ Label("Добавить музыку",systemImage:"plus").padding(10) }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).foregroundStyle(p.isLight ? Color.white:Color.black)
+                } else { controls }
+            }.padding(.horizontal,24).padding(.vertical,18)
+        }.background(p.groupedBackground.ignoresSafeArea())
+        .fileImporter(isPresented:$importing,allowedContentTypes:[.audio],allowsMultipleSelection:true) { result in
+            switch result {
+            case .success(let files): a.add(files)
+            case .failure(let e): a.error = e.localizedDescription
             }
         }
-        .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                audio.play()
-            }
-        }
-        .onDisappear {
-            audio.pause()
-        }
-    }
-
-    // MARK: Фон
-
-    private var playerBackground: some View {
-        ZStack {
-            LinearGradient(
-                colors: [Color(hex: "#647278"), Color(hex: "#626c70"), Color(hex: "#414d50")],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-
-            Circle()
-                .fill(Color(hex: "#b8e4de").opacity(0.34))
-                .frame(width: 380, height: 380)
-                .blur(radius: 95)
-                .offset(x: -130, y: -240)
-
-            Circle()
-                .fill(Color(hex: "#314d50").opacity(0.55))
-                .frame(width: 430, height: 430)
-                .blur(radius: 105)
-                .offset(x: 150, y: 300)
-
-            Circle()
-                .fill(Color(hex: "#99dad3").opacity(0.18))
-                .frame(width: 240, height: 240)
-                .blur(radius: 70)
-                .offset(x: 130, y: -90)
-        }
-    }
-
-    // MARK: Шапка
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            Button(action: onClose) {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 17, weight: .heavy))
-                    .foregroundColor(.white)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(Color.white.opacity(0.13)))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Закрыть плеер")
-
-            Spacer()
-
-            HStack(spacing: 7) {
-                Image(systemName: "paperplane.fill")
-                    .font(.system(size: 15, weight: .bold))
-                    .rotationEffect(.degrees(-14))
-                Text("Избранное")
-                    .font(.system(size: 18, weight: .heavy, design: .rounded))
-            }
-            .foregroundColor(.white)
-            .shadow(color: .black.opacity(0.22), radius: 6, x: 0, y: 2)
-
-            Spacer()
-
-            Button {
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
-                    showQueue.toggle()
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 19, weight: .heavy))
-                    .foregroundColor(.white)
-                    .frame(width: 40, height: 40)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Очередь воспроизведения")
-        }
-    }
-
-    // MARK: Обложка
-
-    private func cover(size: CGFloat) -> some View {
-        ZStack(alignment: .bottomTrailing) {
-            Image("MusicCover")
-                .resizable()
-                .scaledToFill()
-                .frame(width: size, height: size)
-                .background(
-                    LinearGradient(
-                        colors: [Color(hex: "#9fb6ff"), Color(hex: "#4258bb"), Color(hex: "#1d2a6b")],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 30, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.20), lineWidth: 1)
-                )
-                .shadow(color: Color.black.opacity(0.45), radius: 28, x: 0, y: 18)
-
-            Button {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                    liked.toggle()
-                }
-            } label: {
-                Image(systemName: liked ? "heart.fill" : "heart")
-                    .font(.system(size: 19, weight: .bold))
-                    .foregroundColor(.white)
-                    .frame(width: 46, height: 46)
-                    .background(Circle().fill(Color(hex: "#66d8cf")))
-                    .overlay(Circle().strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
-                    .shadow(color: Color(hex: "#66d8cf").opacity(0.45), radius: 14, x: 0, y: 6)
-            }
-            .buttonStyle(.plain)
-            .padding(10)
-            .accessibilityLabel(liked ? "Убрать из избранного" : "В избранное")
-        }
-        .scaleEffect(liked ? 1.0 : 0.995)
-    }
-
-    // MARK: Название
-
-    private var titleRow: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Skyline")
-                    .font(.system(size: 28, weight: .heavy, design: .rounded))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Text("ДЕМО БЕЗ ЗВУКА")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .tracking(1.3)
-                    .foregroundColor(.white.opacity(0.78))
-            }
-            Spacer(minLength: 8)
-            Text("SkyGram")
-                .font(.system(size: 11, weight: .heavy, design: .rounded))
-                .foregroundColor(.white.opacity(0.85))
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(Color.white.opacity(0.14)))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
-        }
-    }
-
-    // MARK: Волна и время
-
-    private var waveformSection: some View {
-        VStack(spacing: 4) {
-            WaveformSeekBar(progress: audio.duration > 0 ? audio.currentTime / audio.duration : 0) { fraction in
-                audio.seek(to: fraction * audio.duration)
-            }
-            .frame(height: 42)
-
-            HStack {
-                Text(formatTime(audio.currentTime))
-                Spacer()
-                Text(formatTime(audio.duration))
-            }
-            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-            .foregroundColor(.white.opacity(0.74))
-        }
-    }
-
-    // MARK: Кнопки воспроизведения
-
-    private var controls: some View {
-        HStack(spacing: 6) {
-            Button {
-                audio.toggleShuffle()
-            } label: {
-                Image(systemName: "shuffle")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(audio.isShuffleOn ? Color(hex: "#d2e2ff") : Color.white.opacity(0.68))
-                    .frame(width: 38, height: 44)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Перемешать")
-
-            Spacer(minLength: 2)
-
-            Button {
-                audio.seek(to: 0)
-            } label: {
-                Image(systemName: "backward.end.fill")
-                    .font(.system(size: 23, weight: .bold))
-                    .foregroundColor(.white)
-                    .frame(width: 48, height: 48)
-                    .background(Circle().fill(Color.white.opacity(0.15)))
-                    .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("В начало")
-
-            Spacer(minLength: 2)
-
-            Button {
-                audio.togglePlay()
-            } label: {
-                Image(systemName: audio.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 33, weight: .heavy))
-                    .foregroundColor(Color(hex: "#14383d"))
-                    .frame(width: 94, height: 66)
-                    .background(
-                        RoundedRectangle(cornerRadius: 25, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color(hex: "#b1eee9"), Color(hex: "#90dad3")],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 25, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.45), lineWidth: 1)
-                    )
-                    .shadow(color: Color(hex: "#9db7ff").opacity(0.5), radius: 18, x: 0, y: 8)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(audio.isPlaying ? "Пауза" : "Играть")
-
-            Spacer(minLength: 2)
-
-            Button {
-                audio.seek(to: 0)
-                if !audio.isPlaying { audio.play() }
-            } label: {
-                Image(systemName: "forward.end.fill")
-                    .font(.system(size: 23, weight: .bold))
-                    .foregroundColor(.white)
-                    .frame(width: 48, height: 48)
-                    .background(Circle().fill(Color.white.opacity(0.15)))
-                    .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Повторить трек")
-
-            Spacer(minLength: 2)
-
-            Button {
-                audio.toggleRepeat()
-            } label: {
-                Image(systemName: "repeat")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(audio.isRepeatOn ? Color(hex: "#d2e2ff") : Color.white.opacity(0.68))
-                    .frame(width: 38, height: 44)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Повтор")
-        }
-    }
-
-    // MARK: Нижняя панель: скорость и очередь
-
-    private var bottomBar: some View {
-        VStack(spacing: 8) {
-            if showQueue {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 10) {
-                        Image("MusicCover")
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 38, height: 38)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Skyline")
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
-                                .foregroundColor(.white)
-                            Text("ДЕМО БЕЗ ЗВУКА")
-                                .font(.system(size: 10, weight: .bold, design: .rounded))
-                                .tracking(0.8)
-                                .foregroundColor(.white.opacity(0.65))
+        .alert("Плеер",isPresented:Binding(get:{!a.error.isEmpty},set:{if !$0 {a.error = ""}})){ Button("ОК"){a.error = ""} } message:{Text(a.error)}
+        .sheet(isPresented:$queue) {
+            NavigationStack {
+                List {
+                    ForEach(a.urls,id:\.self) { url in
+                        Button { a.load(url); queue = false } label:{
+                            Label(url.deletingPathExtension().lastPathComponent,systemImage:a.selected == url ? "waveform":"music.note").lineLimit(2)
                         }
-
-                        Spacer()
-
-                        Image(systemName: "waveform")
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundColor(Color(hex: "#bfe0ff"))
-                    }
-
-                    Text("Демо-трек SkyGram • без звука")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.white.opacity(0.58))
-                }
-                .padding(12)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color(hex: "#18245f").opacity(0.78))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
-                )
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }.onDelete(perform:a.remove).onMove { from,to in a.urls.move(fromOffsets:from,toOffset:to); a.save() }
+                }.navigationTitle("Очередь").toolbar { EditButton(); Button("Готово"){queue = false} }
             }
-
-            HStack(spacing: 0) {
-                Button {
-                    audio.cycleRate()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "headphones")
-                            .font(.system(size: 14, weight: .bold))
-                        Text(rateLabel)
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
-                            .frame(minWidth: 34)
-                    }
-                    .foregroundColor(.white.opacity(0.92))
-                    .padding(.horizontal, 14)
-                    .frame(height: 48)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Скорость воспроизведения")
-
-                Rectangle()
-                    .fill(Color.white.opacity(0.22))
-                    .frame(width: 1, height: 18)
-
-                Button {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
-                        showQueue.toggle()
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "music.note.list")
-                            .font(.system(size: 14, weight: .bold))
-                        Text("Очередь")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
-                        Spacer()
-                        Image(systemName: showQueue ? "chevron.down" : "chevron.up")
-                            .font(.system(size: 12, weight: .heavy))
-                    }
-                    .foregroundColor(.white.opacity(0.92))
-                    .padding(.horizontal, 14)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Очередь")
-            }
-            .background(Capsule().fill(Color.white.opacity(0.14)))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
         }
     }
-
-    private var rateLabel: String {
-        if abs(audio.rate - 1.0) < 0.01 { return "1x" }
-        if abs(audio.rate - 1.25) < 0.01 { return "1.25x" }
-        if abs(audio.rate - 1.5) < 0.01 { return "1.5x" }
-        return "0.75x"
-    }
-
-    private func formatTime(_ value: Double) -> String {
-        let total = max(0, Int(value.rounded(.down)))
-        return String(format: "%d:%02d", total / 60, total % 60)
+    var controls:some View {
+        VStack(alignment:.leading,spacing:6) {
+            Text(a.title).font(.title.bold()).lineLimit(2)
+            Text(a.artist.isEmpty ? "На устройстве" : a.artist).foregroundStyle(.secondary)
+        }.frame(maxWidth:.infinity,alignment:.leading)
+        VStack {
+            Slider(value:Binding(get:{a.elapsed},set:a.seek),in:0...max(1,a.duration))
+            HStack { Text(time(a.elapsed)); Spacer(); Text(time(a.duration)) }.font(.caption.monospacedDigit())
+        }
+        HStack {
+            Button { a.shuffle.toggle() } label:{ Image(systemName:"shuffle").opacity(a.shuffle ? 1:0.45) }
+            Spacer()
+            Button { a.step(-1) } label:{ Image(systemName:"backward.end.fill") }
+            Spacer()
+            Button(action:a.toggle) { Image(systemName:a.playing ? "pause.fill":"play.fill").frame(width:86,height:68).foregroundStyle(p.isLight ? Color.white:Color.black).background(p.accent,in:RoundedRectangle(cornerRadius:a.playing ? 20:34)) }
+            Spacer()
+            Button { a.step(1) } label:{ Image(systemName:"forward.end.fill") }
+            Spacer()
+            Button { a.loop.toggle() } label:{Image(systemName:"repeat.1").opacity(a.loop ? 1:0.45)}
+        }.font(.title2)
+        HStack {
+            Button(action:a.speed){Text(String(format:"%.3gx",Double(a.rate)))}
+            Spacer()
+            Button {queue = true} label:{Label("Очередь · \(a.urls.count)",systemImage:"music.note.list")}
+        }.padding(18).background(p.accent.opacity(0.13),in:Capsule())
     }
 }
-
 

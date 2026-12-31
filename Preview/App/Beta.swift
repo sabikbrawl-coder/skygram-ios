@@ -21,7 +21,7 @@ struct Sample:Identifiable {
     var time:String { "18:" + String(48-id*4) }
 }
 let demo:[Sample] = [
-    Sample(id:0,name:"Избранное",icon:"bookmark.fill",tint:.blue,unread:0,lines:["Идеи на выходные","Взять плёнку для камеры и термос","Маршрут вдоль залива 🌊","Skyline · Демо плеера"]),
+    Sample(id:0,name:"Избранное",icon:"bookmark.fill",tint:.blue,unread:0,lines:["Идеи на выходные","Взять плёнку для камеры и термос","Маршрут вдоль залива 🌊","Моя музыка"]),
     Sample(id:1,name:"Алиса",icon:"moon.stars.fill",tint:.indigo,unread:2,lines:["Ты уже на месте?","Почти, прохожу мимо маяка","Смотри, какое сегодня небо!","Вижу, тут очень красиво","Я у воды, рядом с пирсом 🌅"]),
     Sample(id:2,name:"SkyGram Lab",icon:"wind",tint:.teal,unread:6,lines:["Собрали первую бету!","Как посмотреть новую тему?","Открой настройки и выбери «Ночь»","А музыку где искать?","Нажми на ноту над списком чатов"]),
     Sample(id:3,name:"Даня",icon:"camera.fill",tint:.orange,unread:0,lines:["Проявил снимки с нашей поездки","Круто! Много получилось?","Почти целая катушка","Покажешь вечером?","Давай в семь у кофейни"]),
@@ -42,22 +42,24 @@ struct Home:View {
     @State var tab:SkyTab = .chats
     @State var music = false
     @State var search = ""
-    @State var searching = false
+    @State var filter = 0
+    @StateObject private var library = Library()
     @State var seen:Set<Int> = []
     @AppStorage("beta.ghost") var ghost = false
     @AppStorage("beta.proxy") var proxy = false
     var p:SkyPalette { settings.palette }
     var rows:[Sample] {
         let list = tab == .chats ? demo : demo.filter{[1,3,4,6,7].contains($0.id)}
-        return list.filter{search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)}
+        return list.filter { item in filter == 0 || (filter == 1 && item.unread > 0 && !seen.contains(item.id)) || (filter == 2 && [2,5].contains(item.id)) }.filter{search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)}
     }
     var body:some View {
         NavigationStack {
             VStack(spacing:0) {
                 header
                 if tab == .settings { profile } else { people }
+                if library.selected != nil { MiniBar(open:{music = true}).padding(.bottom,6) }
                 SkyTabBar(selected:$tab,unread:demo.reduce(0){$0 + (seen.contains($1.id) ? 0 : $1.unread)}) { next in
-                    tab = next; search = ""; searching = false
+                    tab = next; search = ""; filter = 0
                 }
             }.background(p.listBackground.ignoresSafeArea())
             .toolbar(.hidden,for:.navigationBar)
@@ -65,28 +67,44 @@ struct Home:View {
                 Conversation(person:demo[id],ghost:$ghost,music:$music)
                     .onAppear { if !ghost { seen.insert(id) } }
             }
-        }.fullScreenCover(isPresented:$music) { SkyMusicPlayerView(onClose:{music = false}) }
+        }.fullScreenCover(isPresented:$music) { SkyMusicPlayerView(onClose:{music = false}).environmentObject(library) }.environmentObject(library)
     }
     var header:some View {
-        HStack(spacing:14) {
-            VStack(alignment:.leading,spacing:4) {
-                Text(tab == .chats ? "SkyGram":tab.title).font(.system(size:27,weight:.heavy,design:.rounded)).minimumScaleFactor(0.7).lineLimit(1)
-                Text("БЕТА  ·  БЕЗ СЕТИ").font(.caption2.bold()).tracking(1).foregroundStyle(p.accent)
-            }
-            Spacer()
-            Button { ghost.toggle() } label:{ Image(systemName:ghost ? "eye.slash.fill":"eye") }.accessibilityLabel("Режим призрака")
-            Button { music = true } label:{ Image(systemName:"music.note") }.accessibilityLabel("Плеер")
+        VStack(spacing:12) {
+            HStack(spacing:12) {
+                Text(tab == .chats ? "SkyGram":tab.title).font(.system(size:30,weight:.medium)).lineLimit(1).minimumScaleFactor(0.75)
+                Text("BETA").font(.caption2.bold()).tracking(1).padding(6).background(p.accent.opacity(0.15),in:Capsule())
+                Spacer()
+                Button { ghost.toggle() } label:{ Image(systemName:ghost ? "eye.slash.fill":"eye").frame(width:40,height:40) }.accessibilityLabel("Режим призрака")
+                Button { music = true } label:{ Image(systemName:"music.note").frame(width:46,height:46).foregroundStyle(p.isLight ? Color.white:Color.black).background(p.accent,in:RoundedRectangle(cornerRadius:15)) }.accessibilityLabel("Плеер")
+            }.font(.title3)
             if tab != .settings {
-                Button { searching.toggle(); search = "" } label:{ Image(systemName:searching ? "xmark":"magnifyingglass") }.accessibilityLabel("Поиск")
+                HStack(spacing:14) {
+                    Image(systemName:"magnifyingglass")
+                    TextField("Поиск по имени",text:$search)
+                    if !search.isEmpty { Button { search = "" } label: { Image(systemName:"xmark") } }
+                }.padding(.horizontal,20).frame(height:54).background(p.accent.opacity(0.12),in:Capsule())
             }
-        }.font(.title3.bold()).padding()
+            if tab == .chats {
+                HStack(spacing:7) {
+                    ForEach(0..<3) { i in
+                        Button { filter = i } label:{
+                            HStack(spacing:4) {
+                                if filter == i { Image(systemName:"checkmark") }
+                                Text(["Все","Непрочитанные","Группы"][i])
+                            }.font(.system(size:13,weight:.medium)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal,10).frame(height:34)
+                                .background(filter == i ? p.accent.opacity(0.24):Color.clear,in:RoundedRectangle(cornerRadius:10))
+                                .overlay(RoundedRectangle(cornerRadius:10).stroke(p.secondaryText.opacity(filter == i ? 0:0.55),lineWidth:1))
+                        }.foregroundStyle(p.text)
+                    }
+                    Spacer(minLength:0)
+                }
+            }
+        }.padding(.horizontal,16).padding(.vertical,10)
     }
     var people:some View {
         ScrollView {
             LazyVStack(spacing:0) {
-                if searching {
-                    TextField("Поиск по имени",text:$search).padding(12).background(p.fieldBackground,in:RoundedRectangle(cornerRadius:15)).padding(.horizontal)
-                }
                 if rows.isEmpty { Text("Ничего не найдено").padding() }
                 ForEach(rows) { row in
                     NavigationLink(value:row.id) {
@@ -120,10 +138,10 @@ struct Home:View {
                     Text("небесный >_<").font(.system(size:26,weight:.heavy,design:.rounded))
                     Text("@sky_demo").font(.subheadline)
                     Button { music = true } label:{
-                        Label("Skyline · Демо",systemImage:"music.note").bold().frame(maxWidth:.infinity).frame(height:75)
-                        .background(Image("MusicCover").resizable().scaledToFill().opacity(0.55)).clipShape(RoundedRectangle(cornerRadius:18))
+                        Label("Моя музыка",systemImage:"music.note").bold().frame(maxWidth:.infinity).frame(height:75)
+                        .background(Image("MusicCover").resizable().scaledToFill().opacity(0.55)).clipShape(RoundedRectangle(cornerRadius:22))
                     }
-                }.padding().foregroundStyle(.white).background(LinearGradient(colors:[.blue,.indigo],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:28))
+                }.padding().foregroundStyle(.white).background(LinearGradient(colors:[Color(hex:"#7961B0"),Color(hex:"#42335C")],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:28))
                 VStack(spacing:15) {
                     Picker("Тема",selection:$settings.theme) {
                         ForEach(SkyThemePreset.allCases) { t in Text(t.title).tag(t) }
@@ -155,7 +173,7 @@ struct Conversation:View {
                                 Button { music = true } label:{ Label(person.lines[i],systemImage:"play.circle.fill") }
                             } else { Text(person.lines[i]) }
                             Text(person.time).font(.caption2).foregroundStyle(.secondary)
-                        }.padding(12).background(mine ? p.outgoingBubble:p.incomingBubble,in:RoundedRectangle(cornerRadius:18))
+                        }.padding(12).background(mine ? p.outgoingBubble:p.incomingBubble,in:RoundedRectangle(cornerRadius:22))
                             .frame(maxWidth:.infinity,alignment:mine ? .trailing:.leading)
                     }
                 }.padding()
@@ -166,3 +184,4 @@ struct Conversation:View {
         .toolbar { Button { ghost.toggle() } label:{ Image(systemName:ghost ? "eye.slash.fill":"eye") } }
     }
 }
+

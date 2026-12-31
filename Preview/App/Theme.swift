@@ -50,9 +50,9 @@ enum SkyThemePreset: String, CaseIterable, Identifiable {
     var chatBackground: [Color] {
         switch self {
         case .night:
-            return [Color(hex: "#0B121A"), Color(hex: "#101C25"), Color(hex: "#1F3042")]
+            return [Color(hex: "#141218"), Color(hex: "#151218"), Color(hex: "#2B2338")]
         case .day:
-            return [Color(hex: "#DCE7F1"), Color(hex: "#EAF1F7"), Color(hex: "#F4F8FB")]
+            return [Color(hex: "#F1E8FF"), Color(hex: "#F9F4FF"), Color(hex: "#FFFBFE")]
         case .black:
             return [Color(hex: "#000000"), Color(hex: "#0A0D12"), Color(hex: "#121A24")]
         }
@@ -67,14 +67,14 @@ struct SkyPalette {
     // Акцент
     var accent: Color {
         switch theme {
-        case .day: return Color(hex: "#00766F")
-        case .night, .black: return Color(hex: "#52EBC9")
+        case .day: return Color(hex: "#6750A4")
+        case .night, .black: return Color(hex: "#CFBCFF")
         }
     }
 
     var link: Color {
         switch theme {
-        case .day: return Color(hex: "#00766F")
+        case .day: return Color(hex: "#6750A4")
         case .night, .black: return Color(hex: "#78EAD6")
         }
     }
@@ -82,31 +82,31 @@ struct SkyPalette {
     // Фоны
     var listBackground: Color {
         switch theme {
-        case .night: return Color(hex: "#101C25")
+        case .night: return Color(hex: "#151218")
         case .black: return Color(hex: "#0F0F0F")
-        case .day: return Color.white
+        case .day: return Color(hex: "#FFFBFE")
         }
     }
 
     var groupedBackground: Color {
         switch theme {
-        case .night: return Color(hex: "#0B121A")
+        case .night: return Color(hex: "#141218")
         case .black: return Color.black
-        case .day: return Color(hex: "#EFEFF4")
+        case .day: return Color(hex: "#F6F2FA")
         }
     }
 
     var cellBackground: Color {
         switch theme {
-        case .night: return Color(hex: "#182831")
+        case .night: return Color(hex: "#241F2B")
         case .black: return Color(hex: "#1C1C1E")
-        case .day: return Color.white
+        case .day: return Color(hex: "#FFFBFE")
         }
     }
 
     var barBackground: Color {
         switch theme {
-        case .night: return Color(hex: "#182831")
+        case .night: return Color(hex: "#241F2B")
         case .black: return Color(hex: "#151515")
         case .day: return Color(hex: "#F7F7F7")
         }
@@ -114,7 +114,7 @@ struct SkyPalette {
 
     var tabBarBackground: Color {
         switch theme {
-        case .night: return Color(hex: "#101C25")
+        case .night: return Color(hex: "#151218")
         case .black: return Color(hex: "#0F0F0F")
         case .day: return Color(hex: "#F7F7F7")
         }
@@ -129,7 +129,7 @@ struct SkyPalette {
 
     var searchFieldBackground: Color {
         switch theme {
-        case .night, .black: return Color(hex: "#0B121A").opacity(0.85)
+        case .night, .black: return Color(hex: "#141218").opacity(0.85)
         case .day: return Color(hex: "#E9E9EE")
         }
     }
@@ -150,16 +150,16 @@ struct SkyPalette {
     // Пузыри сообщений
     var incomingBubble: Color {
         switch theme {
-        case .night: return Color(hex: "#182533")
+        case .night: return Color(hex: "#302D38")
         case .black: return Color(hex: "#26262A")
-        case .day: return Color.white
+        case .day: return Color(hex: "#FFFBFE")
         }
     }
 
     var outgoingBubble: Color {
         switch theme {
-        case .night, .black: return Color(hex: "#155A59")
-        case .day: return Color(hex: "#E1FFC7")
+        case .night, .black: return Color(hex: "#514079")
+        case .day: return Color(hex: "#EADDFF")
         }
     }
 
@@ -232,4 +232,5 @@ final class SkySettings: ObservableObject {
 
     var palette: SkyPalette { SkyPalette(theme: theme) }
 }
+
 
